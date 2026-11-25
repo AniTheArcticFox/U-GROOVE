@@ -1,4 +1,4 @@
-const CACHE_NAME = 'u-groove-v3';
+const CACHE_NAME = 'u-groove-v4';
 const urlsToCache = [
   './',
   './index.html',
@@ -47,6 +47,24 @@ self.addEventListener('fetch', event => {
 
   // Skip chrome-extension and other non-http requests
   if (!event.request.url.startsWith('http')) {
+    return;
+  }
+
+  // Defaults/defaults.json (the demo-song manifest) is network-first, so changes to the
+  // demo songs/tags show up right away. It falls back to the cached copy when offline.
+  const reqUrl = new URL(event.request.url);
+  if (reqUrl.origin === self.location.origin && reqUrl.pathname.endsWith('/Defaults/defaults.json')) {
+    event.respondWith(
+      fetch(event.request)
+        .then(response => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
+    );
     return;
   }
 
