@@ -2071,7 +2071,7 @@ body.visualizer-fullscreen-active {
             color: #1a1a1a;
         }
 
-        /* Last.fm Identification Styles */
+        /* the music identifier Identification Styles */
 .lastfm-result-item {
     background: #2a2a2a;
     border: 2px solid #3a3a3a;
@@ -2615,7 +2615,20 @@ body.visualizer-fullscreen-active {
     border-top: 1px solid #3a3a3a;
     text-align: right;
 }
-    </style>
+    /* Playlist editor */
+#playlistEditor { position: fixed; inset: 0; z-index: 10001; background: rgba(0,0,0,.85); display: flex; align-items: center; justify-content: center; }
+.pe-box { width: min(640px, 94vw); height: 85vh; display: flex; flex-direction: column; gap: 12px; padding: 20px; background: #1a1a1a; color: #e0e0e0; border: 1px solid var(--accent-color-bright); border-radius: 12px; box-sizing: border-box; }
+.pe-head { display: flex; justify-content: space-between; align-items: center; }
+.pe-head h2 { margin: 0; font-size: 20px; color: var(--accent-color-bright); }
+.pe-tags { display: flex; flex-wrap: wrap; gap: 8px; max-height: 25vh; overflow-y: auto; flex-shrink: 0; }
+.pe-btn { padding: 8px 14px; background: #2a2a2a; color: #e0e0e0; border: 1px solid #3a3a3a; border-radius: 6px; cursor: pointer; }
+.pe-btn.on { background: var(--accent-color-bright); color: #1a1a1a; }
+.pe-list { flex: 1; overflow-y: auto; margin: 0; padding: 0 0 0 0; list-style-position: inside; }
+.pe-list li { display: flex; align-items: center; gap: 10px; padding: 4px 8px; background: #222; border-bottom: 1px solid #333; user-select: none; }
+.pe-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-list li.dragging { background: #383838; outline: 1px solid var(--accent-color-bright); }
+.pe-handle { padding: 8px 10px; background: none; border: 0; color: #aaa; cursor: grab; touch-action: none; }
+</style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
 </head>
 <body>
@@ -2913,9 +2926,22 @@ body.visualizer-fullscreen-active {
 
                 <div class="setting-item">
                     <div class="setting-header">
+                        <h4 class="setting-title">Audio Matching (Identify Button)</h4>
+                    </div>
+                    <p class="setting-subtitle">When you click the magnifying glass on a song, the app first tries to recognize it from its audio using AcoustID, a free service, and falls back to searching by file name if that finds nothing. Auto-ID Songs (below) still goes by file name only. To turn this on, register a free application at acoustid.org/new-application and paste the API key here. The key is stored in this browser only.</p>
+                    <div class="setting-control" style="margin-top: 10px;">
+                        <label style="color: #e0e0e0; font-size: 12px; margin-right: 10px;">AcoustID API key:</label>
+                        <input type="text" id="acoustidKeyInput" placeholder="Paste your key here" onchange="saveAcoustidKey()"
+                            style="width: 220px; padding: 5px; background: #2a2a2a; color: #e0e0e0; border: 1px solid var(--accent-color-bright); border-radius: 5px;">
+                        <p class="json-file-info" id="acoustidKeyStatus" style="margin-top: 6px;"></p>
+                    </div>
+                </div>
+
+                <div class="setting-item">
+                    <div class="setting-header">
                         <h4 class="setting-title">Auto-ID Songs</h4>
                     </div>
-                    <p class="setting-subtitle">This will take the filename of all your loaded songs and attempt to match them with listings on Last.fm. This will change the visible name in your playlist to reflect the artist name and the song title, along with applying popular tags for that song or that artist. If there are any mistakes, you can manually re-identify songs using the edit pencil.</p>
+                    <p class="setting-subtitle">This will take the filename of all your loaded songs and attempt to match them with an online music database (MusicBrainz, free, no account needed). This will change the visible name in your playlist to reflect the artist name and the song title, along with applying popular tags for that song or that artist. If there are any mistakes, you can manually re-identify songs using the edit pencil.</p>
                     
                     <div class="setting-control" style="margin-top: 12px;">
                         <label style="display: block; color: #e0e0e0; font-size: 12px; font-weight: 600; margin-bottom: 5px;">Exclude tags that appear this many times or less:</label>
@@ -3098,6 +3124,14 @@ body.visualizer-fullscreen-active {
 </div>
 
                 <div class="setting-item">
+                    <div class="setting-header"><h4 class="setting-title">Playlist Editor</h4></div>
+                    <p class="setting-subtitle">Drag songs into the order you want, then choose "Sort by Playlist Order" above the song list.</p>
+                    <div style="margin-top: 12px; text-align: center;">
+                        <button class="merge-action-btn" onclick="openPlaylistEditor()" style="width: auto;">Open playlist editor</button>
+                    </div>
+                </div>
+
+                <div class="setting-item">
                     <div class="setting-header">
                         <h4 class="setting-title">Package Playlist</h4>
                     </div>
@@ -3157,7 +3191,7 @@ body.visualizer-fullscreen-active {
                 <option value="Album">Albums</option>
                 <option value="Playlist">Playlist</option>
                 <option value="Structure">Structure</option>
-                <option value="LastFM Tags">LastFM Tags</option>
+                <option value="Music Identifier Tags">Music Identifier Tags</option>
                 <option value="Utility">Utility</option>
             </select>
             <select id="filterSortSelect" class="tag-sort-select" onchange="changeTagSort(this.value)">
@@ -3242,6 +3276,7 @@ body.visualizer-fullscreen-active {
                                 <option value="modified">Sort by Date Modified</option>
                                 <option value="size">Sort by File Size</option>
                                 <option value="album">Sort by Album Order</option>
+                                <option value="playlist">Sort by Playlist Order</option>
                                 <option value="tagCount">Sort by Tag Count</option>
                                 <option value="lastPlayed">Sort by Last Played Date</option>
                                 <option value="locked">Sort by Locked Status</option>
@@ -3289,7 +3324,7 @@ body.visualizer-fullscreen-active {
                 <option value="Album">Albums</option>
                 <option value="Playlist">Playlist</option>
                 <option value="Structure">Structure</option>
-                <option value="LastFM Tags">LastFM Tags</option>
+                <option value="Music Identifier Tags">Music Identifier Tags</option>
                 <option value="Utility">Utility</option>
             </select>
             <select id="songSortSelect" class="tag-sort-select" onchange="changeTagSort(this.value)">
@@ -3578,16 +3613,16 @@ body.visualizer-fullscreen-active {
         <audio id="audioPlayer"></audio>
     </div>
 
-    <!-- Last.fm Identification Modal -->
+    <!-- Song Identification Modal -->
 <div id="lastfmIdentifyOverlay" class="modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); z-index: 10000; align-items: flex-start; justify-content: center; padding-top: 5vh;">
     <div class="modal-content" style="max-width: 700px; max-height: 80vh; display: flex; flex-direction: column;">
         <div class="modal-header">
-            <h2>Identify Song with Last.fm</h2>
+            <h2>Identify Song</h2>
             <button class="modal-close" onclick="closeLastFMIdentifyModal()">×</button>
         </div>
         
         <div class="lastfm-search-section" style="padding: 15px; border-bottom: 1px solid #2a2a2a;">
-            <input type="text" id="lastfmSearchInput" placeholder="Search Last.fm..." 
+            <input type="text" id="lastfmSearchInput" placeholder="Search for a song..." 
                    style="width: 100%; padding: 10px; background: #2a2a2a; border: 1px solid var(--accent-color-bright); border-radius: 5px; color: #e0e0e0; font-size: 14px;">
         </div>
         
@@ -4464,8 +4499,8 @@ async function loadAppState(key) {
             }
         }
         
-        const LASTFM_API_KEY = 'fd78579f16c1feaca839527a364f763b';
-        const LASTFM_BASE_URL = 'https://ws.audioscrobbler.com/2.0/';
+                const MB_BASE_URL = 'https://musicbrainz.org/ws/2/'; // MusicBrainz: free, no API key needed
+        const MB_MIN_INTERVAL_MS = 1100; // MusicBrainz allows about 1 request per second
         let songBeingIdentified = null;
         let isEditingExistingSong = false;
         let currentSearchId = 0; 
@@ -5296,7 +5331,7 @@ if (helixSmoothingSlider) {
     helixSmoothingSlider.addEventListener('change', () => saveConfig());
 }
 
-// Last.fm search input handler
+// the music identifier search input handler
 document.getElementById('lastfmSearchInput').addEventListener('keypress', (e) => {
     if (e.key === 'Enter') {
         // User typed manually, use regular search (not smart search)
@@ -6162,6 +6197,7 @@ async function loadOrCreateConfig(dirHandle) {
                     }
                 });
                 masterTags = loadedConfig.masterTags;
+                migrateLegacyTagCategory();
                 tagAliases = loadedConfig.tagAliases || {};
                 blacklistedTags = new Set(loadedConfig.blacklistedTags || []);
                 
@@ -6198,6 +6234,7 @@ let hasUnsavedManualBackup = false;
 // (folder mode), saving to localStorage (fallback mode), and manual JSON
 // export (the "Save Config" button/icon), so all three stay in sync.
 function buildFullConfigData() {
+    syncPlaylistOrders();
     return {
         songs: getSongsForSave(),
         masterTags: masterTags,
@@ -6341,6 +6378,7 @@ function toggleHelp() {
 
 // Update saveConfig to handle mobile mode
 async function saveConfig() {
+    syncPlaylistOrders();
     // Don't save if no folder selected yet
     if (!configFileHandle && !configDirHandle && !usingLocalStorageMode) {
         console.log('No folder selected, skipping config save');
@@ -6559,7 +6597,8 @@ function buildMasterTagsFromConfig() {
             category: masterTags[tagName].category,
             songCount: 0,
             color: masterTags[tagName].color,
-            weight: masterTags[tagName].weight
+            weight: masterTags[tagName].weight,
+            order: masterTags[tagName].order
         };
     });
     
@@ -6572,6 +6611,9 @@ function buildMasterTagsFromConfig() {
         };
         // Restore color and weight if they existed
         if (existingTagData[tagName]) {
+            if (existingTagData[tagName].order) {
+                masterTags[tagName].order = existingTagData[tagName].order;
+            }
             if (existingTagData[tagName].color) {
                 masterTags[tagName].color = existingTagData[tagName].color;
             }
@@ -6629,7 +6671,7 @@ Object.keys(songConfig).forEach(filename => {
                 console.warn(`Found tag "${tag}" not in masterTags for ${filename}`);
                 
                 // Determine category for the new tag
-                let category = 'LastFM Tags'; // default
+                let category = 'Music Identifier Tags'; // default
                 if (isUtilityTag) {
                     category = 'Utility';
                 }
@@ -6663,7 +6705,7 @@ if (youtubeConfig && youtubeConfig.playlists) {
                         } else {
                             // Tag not in master list - add it
                             masterTags[tag] = {
-                                category: 'LastFM Tags',
+                                category: 'Music Identifier Tags',
                                 songCount: 1
                             };
                         }
@@ -6712,179 +6754,879 @@ function parseFilename(filename) {
     return { artist: null, title: null, query: name };
 }
 
-// Search Last.fm for track matches
-async function searchLastFM(query, limit = 10, artist = null, track = null) {
-    // Build search params based on what we have
-    const params = new URLSearchParams({
-        method: 'track.search',
-        api_key: LASTFM_API_KEY,
-        format: 'json',
-        limit: limit
-    });
-    
-    // If we have separate artist and track, use both
-    if (artist && track) {
-        params.append('artist', artist);
-        params.append('track', track);
-    } else {
-        // Otherwise just search with the full query
-        params.append('track', query);
-    }
-    
-    try {
-        const response = await fetch(`${LASTFM_BASE_URL}?${params}`);
-        const data = await response.json();
-        
-        if (data.results && data.results.trackmatches && data.results.trackmatches.track) {
-            let tracks = data.results.trackmatches.track;
-            // API returns single object if only one result
-            if (!Array.isArray(tracks)) {
-                tracks = [tracks];
-            }
-            return tracks;
-        }
-        return [];
-    } catch (error) {
-        console.error('Last.fm search error:', error);
-        return [];
-    }
-}
+// ===================== MUSIC IDENTIFIER (MusicBrainz) =====================
+// Free, no API key. Limit: about 1 request per second, so every call goes
+// through one queue (mbFetch) that spaces requests out and caches results.
 
-// Get track tags from Last.fm
-async function getTrackTags(artist, track) {
-    const methods = ['track.getInfo', 'track.gettoptags'];
-    let allTags = [];
-    
-    for (const method of methods) {
-        const params = new URLSearchParams({
-            method: method,
-            artist: artist,
-            track: track,
-            api_key: LASTFM_API_KEY,
-            format: 'json'
-        });
-        
-        try {
-            const response = await fetch(`${LASTFM_BASE_URL}?${params}`);
-            
-            // Check if response is actually JSON
-            const contentType = response.headers.get('content-type');
-            if (!contentType || !contentType.includes('application/json')) {
-                console.warn(`Last.fm returned non-JSON response for ${method}`);
+let mbLastRequestTime = 0;
+let mbQueue = Promise.resolve();
+const mbCache = new Map();
+let mbBlockedUntil = 0; // after repeated 503s, skip MusicBrainz for a short while instead of making every request wait
+const MB_RETRY_BASE_MS = 1500;
+let mbLastError = null; // last network/service error, shown in the UI when a search comes back empty
+
+function mbFetch(path, params = {}, maxAttempts = 4) {
+    const qs = new URLSearchParams({ ...params, fmt: 'json' });
+    const url = `${MB_BASE_URL}${path}?${qs}`;
+    if (mbCache.has(url)) return Promise.resolve(mbCache.get(url));
+
+    const job = mbQueue.then(async () => {
+        if (mbCache.has(url)) return mbCache.get(url);
+        if (Date.now() < mbBlockedUntil) throw new Error(mbLastError || 'The music identifier service is busy right now.');
+
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+            const wait = mbLastRequestTime + MB_MIN_INTERVAL_MS - Date.now();
+            if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+            mbLastRequestTime = Date.now();
+
+            let response;
+            try {
+                response = await fetch(url);
+            } catch (networkError) {
+                mbLastError = 'Could not reach the music identifier service (check your internet connection).';
+                throw networkError;
+            }
+
+            // 503 / 429 = we are being rate limited or the service is busy. Back off and retry.
+            if (response.status === 503 || response.status === 429) {
+                await new Promise(resolve => setTimeout(resolve, MB_RETRY_BASE_MS * (attempt + 1)));
                 continue;
             }
-            
-            const data = await response.json();
-            
-            let tags = [];
-            if (method === 'track.getInfo' && data.track && data.track.toptags && data.track.toptags.tag) {
-                const tagData = data.track.toptags.tag;
-                tags = Array.isArray(tagData) ? tagData.map(t => t.name) : [tagData.name];
-            } else if (method === 'track.gettoptags' && data.toptags && data.toptags.tag) {
-                const tagData = data.toptags.tag;
-                tags = Array.isArray(tagData) ? tagData.map(t => t.name) : [tagData.name];
+            if (!response.ok) {
+                mbLastError = `The music identifier service returned an error (HTTP ${response.status}).`;
+                throw new Error(mbLastError);
             }
-            
-            allTags = allTags.concat(tags);
-            await new Promise(resolve => setTimeout(resolve, 200)); // Rate limit
-        } catch (error) {
-            console.error(`Error fetching ${method}:`, error);
+
+            const data = await response.json();
+            mbCache.set(url, data);
+            mbLastError = null;
+            return data;
         }
-    }
-    
-    return allTags;
+        mbLastError = 'The music identifier service is busy right now. Try again in a moment.';
+        mbBlockedUntil = Date.now() + 30000;
+        throw new Error(mbLastError);
+    });
+
+    mbQueue = job.catch(() => {}); // a failed request must not block the queue
+    return job;
 }
 
-// Get artist tags from Last.fm
-async function getArtistTags(artist) {
-    const params = new URLSearchParams({
-        method: 'artist.gettoptags',
-        artist: artist,
-        api_key: LASTFM_API_KEY,
-        format: 'json'
+// Quote a value for a Lucene phrase query
+function mbPhrase(s) {
+    return '"' + String(s).replace(/(["\\])/g, '\\$1') + '"';
+}
+
+// Split text into plain search words (drops punctuation that breaks Lucene queries)
+function mbWords(s) {
+    return String(s).replace(/[^\p{L}\p{N}\s']/gu, ' ').split(/\s+/).filter(Boolean);
+}
+
+// Turn a list of {name, count} tags/genres into a clean, ranked list of names
+function mbTagNames(list, max = 8) {
+    const counts = new Map();
+    (list || []).forEach(t => {
+        if (!t || !t.name) return;
+        const c = typeof t.count === 'number' ? t.count : 1;
+        if (c <= 0) return;
+        const key = t.name.trim().toLowerCase();
+        if (!key || key.length > 25) return;
+        counts.set(key, (counts.get(key) || 0) + c);
     });
-    
-    try {
-        const response = await fetch(`${LASTFM_BASE_URL}?${params}`);
-        
-        // Check if response is actually JSON
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) {
-            console.warn('Last.fm returned non-JSON response for artist:', artist);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name).slice(0, max);
+}
+
+// Pick the most "normal" release for a recording (official studio album preferred)
+function mbPickRelease(rec) {
+    let best = null;
+    let bestRank = -1;
+    for (const release of (rec.releases || [])) {
+        const group = release['release-group'] || {};
+        let rank = 0;
+        if (release.status === 'Official') rank += 2;
+        if (group['primary-type'] === 'Album') rank += 2;
+        if (!(group['secondary-types'] && group['secondary-types'].length)) rank += 1; // not live/compilation/etc.
+        if (rank > bestRank) {
+            best = release;
+            bestRank = rank;
+        }
+    }
+    return best;
+}
+
+// MusicBrainz returns one row per recording (live versions, remasters, compilations...).
+// Collapse rows with the same artist + title into one result, preferring the one whose
+// length is closest to the file being identified.
+function mbCondenseRecordings(recordings, limit, fileDuration) {
+    const groups = new Map();
+
+    for (const rec of recordings) {
+        const credits = rec['artist-credit'] || [];
+        const artist = credits.map(c => (c.name || (c.artist && c.artist.name) || '') + (c.joinphrase || '')).join('').trim();
+        if (!artist || !rec.title) continue;
+
+        const key = artist.toLowerCase() + '|' + rec.title.toLowerCase();
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push({
+            rec,
+            artist,
+            artistMbid: (credits[0] && credits[0].artist && credits[0].artist.id) || null,
+            length: rec.length ? rec.length / 1000 : null,
+            score: parseInt(rec.score) || 0
+        });
+    }
+
+    const results = [];
+    for (const entries of groups.values()) {
+        const topScore = Math.max(...entries.map(e => e.score));
+
+        entries.sort((a, b) => {
+            if (fileDuration) {
+                const da = a.length != null ? Math.abs(a.length - fileDuration) : Infinity;
+                const db = b.length != null ? Math.abs(b.length - fileDuration) : Infinity;
+                if (da !== db) return da < db ? -1 : 1;
+            }
+            return b.score - a.score;
+        });
+        const best = entries[0];
+
+        // Album + year: prefer the best entry, fall back to any other entry in the group
+        let album = null;
+        let year = null;
+        for (const entry of [best, ...entries.slice(1)]) {
+            const release = mbPickRelease(entry.rec);
+            if (!album && release && release.title) album = release.title;
+            if (!year) {
+                const dateStr = entry.rec['first-release-date'] || (release && release.date) || '';
+                const m = String(dateStr).match(/^\d{4}/);
+                if (m) year = m[0];
+            }
+            if (album && year) break;
+        }
+
+        // Recording tags from every version of the song
+        const tags = mbTagNames(entries.flatMap(e => e.rec.tags || []), 6);
+
+        results.push({
+            artist: best.artist,
+            name: best.rec.title,
+            mbid: best.rec.id,
+            artistMbid: best.artistMbid,
+            score: topScore,
+            album,
+            year,
+            duration: best.length,
+            tags
+        });
+    }
+
+    return results.slice(0, limit);
+}
+
+// Search for song matches. Returns [{artist, name, mbid, artistMbid, score, album, year, duration, tags}]
+async function searchRecordings(query, limit = 10, artist = null, track = null, fileDuration = null) {
+    if (fileDuration == null && songBeingIdentified && songDurations[songBeingIdentified]) {
+        fileDuration = songDurations[songBeingIdentified];
+    }
+
+    lastSearchSource = 'musicbrainz';
+
+    // Strict phrase search first, then a looser "all words appear" search
+    const queries = [];
+    if (artist && track) {
+        queries.push(`recording:${mbPhrase(track)} AND artist:${mbPhrase(artist)}`);
+        const trackWords = mbWords(track);
+        const artistWords = mbWords(artist);
+        if (trackWords.length && artistWords.length) {
+            queries.push(`recording:(${trackWords.join(' AND ')}) AND artist:(${artistWords.join(' AND ')})`);
+        }
+    } else {
+        queries.push(`recording:${mbPhrase(query)}`);
+        const words = mbWords(query);
+        if (words.length) queries.push(`recording:(${words.join(' AND ')})`);
+    }
+
+    for (const q of queries) {
+        try {
+            const data = await mbFetch('recording', { query: q, limit: Math.min(100, limit * 5) });
+            const recordings = data.recordings || [];
+            if (recordings.length > 0) {
+                return mbCondenseRecordings(recordings, limit, fileDuration);
+            }
+        } catch (error) {
+            console.error('Music identifier search error:', error);
+            // MusicBrainz is busy or unreachable: use the backup service instead of failing
+            const backup = await searchItunesFallback(query, limit, artist, track, fileDuration);
+            if (backup.length > 0) {
+                lastSearchSource = 'itunes';
+                return backup;
+            }
             return [];
         }
-        
-        const data = await response.json();
-        
-        if (data.toptags && data.toptags.tag) {
-            const tagData = data.toptags.tag;
-            return Array.isArray(tagData) ? tagData.map(t => t.name) : [tagData.name];
+    }
+    return [];
+}
+
+// Tags for one specific recording (falls back to the tags that came with the search result)
+async function getTrackTags(mbid, fallbackTags = []) {
+    if (!mbid) return fallbackTags;
+    try {
+        const data = await mbFetch(`recording/${mbid}`, { inc: 'genres tags' }, 2);
+        const tags = mbTagNames([...(data.genres || []), ...(data.tags || [])]);
+        return tags.length > 0 ? tags : fallbackTags;
+    } catch (error) {
+        console.error('Error fetching track tags:', error);
+        return fallbackTags;
+    }
+}
+
+// Tags/genres for an artist (cached, so repeat artists cost nothing)
+async function getArtistTags(artist, artistMbid = null) {
+    try {
+        let id = artistMbid;
+        if (!id) {
+            const found = await mbFetch('artist', { query: `artist:${mbPhrase(artist)}`, limit: 1 }, 2);
+            const top = found.artists && found.artists[0];
+            if (top && (parseInt(top.score) || 0) >= 90) id = top.id;
         }
-        return [];
+        if (!id) return [];
+
+        const data = await mbFetch(`artist/${id}`, { inc: 'genres tags' }, 2);
+        return mbTagNames([...(data.genres || []), ...(data.tags || [])]);
     } catch (error) {
         console.error('Error fetching artist tags:', error);
         return [];
     }
 }
 
-// Get detailed track info from Last.fm (album, year, etc.)
-async function getTrackInfo(artist, track) {
-    const params = new URLSearchParams({
-        method: 'track.getInfo',
-        artist: artist,
-        track: track,
-        api_key: LASTFM_API_KEY,
-        format: 'json'
-    });
-    
+// ----- Backup lookup: Apple iTunes Search (free, no key). Used only when MusicBrainz is busy or unreachable. -----
+// It gives artist, title, album, year, length and a single genre, but not detailed community tags.
+let lastSearchSource = 'musicbrainz';
+
+async function itunesSearchJson(params) {
+    const base = 'https://itunes.apple.com/search';
     try {
-        const response = await fetch(`${LASTFM_BASE_URL}?${params}`);
-        
-        // Check if response is actually JSON
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) {
-            console.warn('Last.fm returned non-JSON response for track.getInfo');
-            return { album: null, year: null, duration: null };
-        }
-        
-        const data = await response.json();
-        
-        if (data.track) {
-            const album = data.track.album?.title || null;
-            
-            // Get duration in milliseconds (Last.fm returns it in ms)
-            const duration = data.track.duration ? parseInt(data.track.duration) / 1000 : null; // Convert to seconds
-            
-            // Try to get year from album wiki or track wiki
-            let year = null;
-            
-            // First try album wiki
-            if (data.track.album?.wiki?.published) {
-                const publishedDate = data.track.album.wiki.published;
-                const yearMatch = publishedDate.match(/\d{4}/);
-                if (yearMatch) {
-                    year = yearMatch[0];
-                }
-            }
-            
-            // If no year from album, try track wiki
-            if (!year && data.track.wiki?.published) {
-                const publishedDate = data.track.wiki.published;
-                const yearMatch = publishedDate.match(/\d{4}/);
-                if (yearMatch) {
-                    year = yearMatch[0];
-                }
-            }
-            
-            return { album, year, duration };
-        }
-        
-        return { album: null, year: null, duration: null };
+        const response = await fetch(`${base}?${new URLSearchParams(params)}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return await response.json();
     } catch (error) {
-        console.error('Error fetching track info:', error);
-        return { album: null, year: null, duration: null };
+        console.warn('iTunes normal request failed, trying JSONP:', error);
+    }
+
+    // JSONP fallback in case the browser blocks the normal request
+    return new Promise((resolve, reject) => {
+        const cbName = 'itunesCb_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+        const script = document.createElement('script');
+        const cleanup = () => {
+            delete window[cbName];
+            script.remove();
+            clearTimeout(timer);
+        };
+        const timer = setTimeout(() => {
+            cleanup();
+            reject(new Error('The backup music service did not respond.'));
+        }, 15000);
+        window[cbName] = (data) => {
+            cleanup();
+            resolve(data);
+        };
+        script.onerror = () => {
+            cleanup();
+            reject(new Error('Could not reach the backup music service.'));
+        };
+        script.src = `${base}?${new URLSearchParams({ ...params, callback: cbName })}`;
+        document.head.appendChild(script);
+    });
+}
+
+async function searchItunesFallback(query, limit, artist, track, fileDuration) {
+    try {
+        const term = (artist && track) ? `${artist} ${track}` : query;
+        const data = await itunesSearchJson({ term, media: 'music', entity: 'song', limit: 25 });
+
+        const groups = new Map();
+        for (const r of (data.results || [])) {
+            if (!r.artistName || !r.trackName) continue;
+            const key = r.artistName.toLowerCase() + '|' + r.trackName.toLowerCase();
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push({ r, length: r.trackTimeMillis ? r.trackTimeMillis / 1000 : null });
+        }
+
+        const results = [];
+        for (const entries of groups.values()) {
+            if (fileDuration) {
+                entries.sort((a, b) => {
+                    const da = a.length != null ? Math.abs(a.length - fileDuration) : Infinity;
+                    const db = b.length != null ? Math.abs(b.length - fileDuration) : Infinity;
+                    return da === db ? 0 : (da < db ? -1 : 1);
+                });
+            }
+            const best = entries[0];
+            const yearMatch = String(best.r.releaseDate || '').match(/^\d{4}/);
+            results.push({
+                artist: best.r.artistName,
+                name: best.r.trackName,
+                mbid: null,
+                artistMbid: null,
+                score: 0,
+                album: best.r.collectionName || null,
+                year: yearMatch ? yearMatch[0] : null,
+                duration: best.length,
+                tags: best.r.primaryGenreName ? [best.r.primaryGenreName.toLowerCase()] : []
+            });
+        }
+        return results.slice(0, limit);
+    } catch (error) {
+        console.error('Backup music search error:', error);
+        return [];
     }
 }
+
+// Older saved data used a platform-specific category name. Map it to the generic one.
+function normalizeTagCategory(category) {
+    return category === 'LastFM Tags' ? 'Music Identifier Tags' : category;
+}
+
+function migrateLegacyTagCategory() {
+    if (typeof masterTags === 'undefined' || !masterTags) return;
+    Object.values(masterTags).forEach(info => {
+        if (info && info.category === 'LastFM Tags') info.category = 'Music Identifier Tags';
+    });
+}
+
+// ===================== AUDIO FINGERPRINT MATCHING (AcoustID) =====================
+// Used ONLY by the magnifying-glass identify button. The bulk Auto-ID still goes by file name.
+//
+// How it works: the first ~2 minutes of the song are turned into a compact "fingerprint"
+// (a port of the open-source Chromaprint algorithm, preset "test2", the same one fpcalc uses),
+// AcoustID matches that fingerprint to a MusicBrainz recording, and then the normal
+// MusicBrainz lookup supplies artist, title, album, year and tags.
+
+const CP_SAMPLE_RATE = 11025;
+const CP_FRAME_SIZE = 4096;
+const CP_HOP = Math.floor(CP_FRAME_SIZE / 3); // 1365
+const CP_MIN_FREQ = 28;
+const CP_MAX_FREQ = 3520;
+const CP_ALGORITHM_ID = 1; // "test2", the default AcoustID algorithm
+const CP_FILTER_COEFFS = [0.25, 0.75, 1.0, 0.75, 0.25];
+// [filter type, y, height, width, quantizer t0, t1, t2]
+const CP_CLASSIFIERS = [
+    [0, 4, 3, 15, 1.98215, 2.35817, 2.63523],
+    [4, 4, 6, 15, -1.03809, -0.651211, -0.282167],
+    [1, 0, 4, 16, -0.298702, 0.119262, 0.558497],
+    [3, 8, 2, 12, -0.105439, 0.0153946, 0.135898],
+    [3, 4, 4, 8, -0.142891, 0.0258736, 0.200632],
+    [4, 0, 3, 5, -0.826319, -0.590612, -0.368214],
+    [1, 2, 2, 9, -0.557409, -0.233035, 0.0534525],
+    [2, 7, 3, 4, -0.0646826, 0.00620476, 0.0784847],
+    [2, 6, 2, 16, -0.192387, -0.029699, 0.215855],
+    [2, 1, 3, 2, -0.0397818, -0.00568076, 0.0292026],
+    [5, 10, 1, 15, -0.53823, -0.369934, -0.190235],
+    [3, 6, 2, 10, -0.124877, 0.0296483, 0.139239],
+    [2, 1, 1, 14, -0.101475, 0.0225617, 0.231971],
+    [3, 5, 6, 4, -0.0799915, -0.00729616, 0.063262],
+    [1, 9, 2, 12, -0.272556, 0.019424, 0.302559],
+    [3, 4, 2, 14, -0.164292, -0.0321188, 0.0846339]
+];
+const CP_GRAY = [0, 1, 3, 2];
+const CP_B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+let cpTables = null;
+function cpGetTables() {
+    if (cpTables) return cpTables;
+    const N = CP_FRAME_SIZE;
+
+    // Hamming window, scaled the same way the reference does (samples are 16-bit integers)
+    const window = new Float64Array(N);
+    for (let i = 0; i < N; i++) window[i] = (1.0 / 32767) * (0.54 - 0.46 * Math.cos(i * 2.0 * Math.PI / (N - 1)));
+
+    // FFT twiddles + bit reversal
+    const cos = new Float64Array(N / 2);
+    const sin = new Float64Array(N / 2);
+    for (let i = 0; i < N / 2; i++) {
+        cos[i] = Math.cos(2 * Math.PI * i / N);
+        sin[i] = -Math.sin(2 * Math.PI * i / N);
+    }
+    const rev = new Uint16Array(N);
+    const bits = Math.log2(N);
+    for (let i = 0; i < N; i++) {
+        let r = 0;
+        for (let b = 0; b < bits; b++) if (i & (1 << b)) r |= 1 << (bits - 1 - b);
+        rev[i] = r;
+    }
+
+    // Which chroma band (0-11) each FFT bin feeds
+    const minIndex = Math.max(1, Math.round(N * CP_MIN_FREQ / CP_SAMPLE_RATE));
+    const maxIndex = Math.min(N / 2, Math.round(N * CP_MAX_FREQ / CP_SAMPLE_RATE));
+    const notes = new Int8Array(N);
+    for (let i = minIndex; i < maxIndex; i++) {
+        const freq = i * CP_SAMPLE_RATE / N;
+        const octave = Math.log(freq / (440.0 / 16.0)) / Math.log(2.0);
+        notes[i] = Math.trunc(12 * (octave - Math.floor(octave)));
+    }
+
+    cpTables = { window, cos, sin, rev, minIndex, maxIndex, notes };
+    return cpTables;
+}
+
+// In-place radix-2 FFT on re/im (length N)
+function cpFFT(re, im, t) {
+    const N = CP_FRAME_SIZE;
+    const rev = t.rev;
+    for (let i = 0; i < N; i++) {
+        const j = rev[i];
+        if (j > i) {
+            let tmp = re[i]; re[i] = re[j]; re[j] = tmp;
+            tmp = im[i]; im[i] = im[j]; im[j] = tmp;
+        }
+    }
+    for (let size = 2; size <= N; size <<= 1) {
+        const half = size >> 1;
+        const step = N / size;
+        for (let start = 0; start < N; start += size) {
+            for (let k = 0, tw = 0; k < half; k++, tw += step) {
+                const a = start + k;
+                const b = a + half;
+                const wr = t.cos[tw];
+                const wi = t.sin[tw];
+                const xr = re[b] * wr - im[b] * wi;
+                const xi = re[b] * wi + im[b] * wr;
+                re[b] = re[a] - xr; im[b] = im[a] - xi;
+                re[a] += xr; im[a] += xi;
+            }
+        }
+    }
+}
+
+// Sum of the image over rows [r1, r2) and columns [c1, c2), using the integral image
+function cpArea(integral, r1, c1, r2, c2) {
+    if (r1 === r2 || c1 === c2) return 0.0;
+    if (r1 === 0) {
+        const row = integral[r2 - 1];
+        return c1 === 0 ? row[c2 - 1] : row[c2 - 1] - row[c1 - 1];
+    }
+    const row1 = integral[r1 - 1];
+    const row2 = integral[r2 - 1];
+    if (c1 === 0) return row2[c2 - 1] - row1[c2 - 1];
+    return row2[c2 - 1] - row1[c2 - 1] - row2[c1 - 1] + row1[c1 - 1];
+}
+
+function cpSubtractLog(a, b) {
+    return Math.log((1.0 + a) / (1.0 + b));
+}
+
+function cpApplyFilter(integral, type, x, y, w, h) {
+    switch (type) {
+        case 0: return cpSubtractLog(cpArea(integral, x, y, x + w, y + h), 0);
+        case 1: {
+            const h2 = Math.floor(h / 2);
+            return cpSubtractLog(cpArea(integral, x, y + h2, x + w, y + h), cpArea(integral, x, y, x + w, y + h2));
+        }
+        case 2: {
+            const w2 = Math.floor(w / 2);
+            return cpSubtractLog(cpArea(integral, x + w2, y, x + w, y + h), cpArea(integral, x, y, x + w2, y + h));
+        }
+        case 3: {
+            const w2 = Math.floor(w / 2);
+            const h2 = Math.floor(h / 2);
+            const a = cpArea(integral, x, y + h2, x + w2, y + h) + cpArea(integral, x + w2, y, x + w, y + h2);
+            const b = cpArea(integral, x, y, x + w2, y + h2) + cpArea(integral, x + w2, y + h2, x + w, y + h);
+            return cpSubtractLog(a, b);
+        }
+        case 4: {
+            const h3 = Math.floor(h / 3);
+            const a = cpArea(integral, x, y + h3, x + w, y + 2 * h3);
+            const b = cpArea(integral, x, y, x + w, y + h3) + cpArea(integral, x, y + 2 * h3, x + w, y + h);
+            return cpSubtractLog(a, b);
+        }
+        case 5: {
+            const w3 = Math.floor(w / 3);
+            const a = cpArea(integral, x + w3, y, x + 2 * w3, y + h);
+            const b = cpArea(integral, x, y, x + w3, y + h) + cpArea(integral, x + 2 * w3, y, x + w, y + h);
+            return cpSubtractLog(a, b);
+        }
+    }
+    return 0.0;
+}
+
+// Compress the list of 32-bit sub-fingerprints the way Chromaprint/AcoustID expects, then base64 (URL-safe, no padding)
+function cpEncode(sub) {
+    const normal = [];
+    const exceptional = [];
+    const processValue = (x) => {
+        let bit = 1, lastBit = 0;
+        while (x !== 0) {
+            if (x & 1) {
+                const value = bit - lastBit;
+                if (value >= 7) {
+                    normal.push(7);
+                    exceptional.push(value - 7);
+                } else {
+                    normal.push(value);
+                }
+                lastBit = bit;
+            }
+            x >>>= 1;
+            bit++;
+        }
+        normal.push(0);
+    };
+    if (sub.length > 0) {
+        processValue(sub[0]);
+        for (let i = 1; i < sub.length; i++) processValue((sub[i] ^ sub[i - 1]) >>> 0);
+    }
+
+    const packBits = (values, width) => {
+        const out = new Uint8Array(Math.ceil(values.length * width / 8));
+        let bitPos = 0;
+        for (const v of values) {
+            for (let b = 0; b < width; b++) {
+                if (v & (1 << b)) out[bitPos >> 3] |= 1 << (bitPos & 7);
+                bitPos++;
+            }
+        }
+        return out;
+    };
+    const p3 = packBits(normal, 3);
+    const p5 = packBits(exceptional, 5);
+
+    const bytes = new Uint8Array(4 + p3.length + p5.length);
+    bytes[0] = CP_ALGORITHM_ID & 255;
+    bytes[1] = (sub.length >> 16) & 255;
+    bytes[2] = (sub.length >> 8) & 255;
+    bytes[3] = sub.length & 255;
+    bytes.set(p3, 4);
+    bytes.set(p5, 4 + p3.length);
+
+    let out = '';
+    let i = 0;
+    for (; i + 3 <= bytes.length; i += 3) {
+        out += CP_B64[bytes[i] >> 2] + CP_B64[((bytes[i] << 4) | (bytes[i + 1] >> 4)) & 63] +
+               CP_B64[((bytes[i + 1] << 2) | (bytes[i + 2] >> 6)) & 63] + CP_B64[bytes[i + 2] & 63];
+    }
+    if (bytes.length - i === 2) {
+        out += CP_B64[bytes[i] >> 2] + CP_B64[((bytes[i] << 4) | (bytes[i + 1] >> 4)) & 63] + CP_B64[(bytes[i + 1] << 2) & 63];
+    } else if (bytes.length - i === 1) {
+        out += CP_B64[bytes[i] >> 2] + CP_B64[(bytes[i] << 4) & 63];
+    }
+    return out;
+}
+
+// samples: Int16Array of mono audio at 11025 Hz. Returns { raw: Uint32Array, fingerprint: string }
+function chromaprintFingerprint(samples) {
+    const t = cpGetTables();
+    const N = CP_FRAME_SIZE;
+    const numFrames = samples.length >= N ? Math.floor((samples.length - N) / CP_HOP) + 1 : 0;
+
+    const re = new Float64Array(N);
+    const im = new Float64Array(N);
+    const chromaFrames = [];
+
+    for (let f = 0; f < numFrames; f++) {
+        const start = f * CP_HOP;
+        for (let i = 0; i < N; i++) {
+            re[i] = samples[start + i] * t.window[i];
+            im[i] = 0;
+        }
+        cpFFT(re, im, t);
+
+        const features = new Float64Array(12);
+        for (let i = t.minIndex; i < t.maxIndex; i++) {
+            features[t.notes[i]] += re[i] * re[i] + im[i] * im[i];
+        }
+        chromaFrames.push(features);
+    }
+
+    // Smooth over 5 frames, normalise each row, and build the integral image
+    const maxWidth = Math.max(...CP_CLASSIFIERS.map(c => c[3]));
+    const integral = [];
+    const sub = [];
+    const L = CP_FILTER_COEFFS.length;
+
+    for (let f = L - 1; f < chromaFrames.length; f++) {
+        const row = new Float64Array(12);
+        for (let j = 0; j < L; j++) {
+            const src = chromaFrames[f - (L - 1) + j];
+            for (let i = 0; i < 12; i++) row[i] += src[i] * CP_FILTER_COEFFS[j];
+        }
+
+        let squares = 0;
+        for (let i = 0; i < 12; i++) squares += row[i] * row[i];
+        const norm = squares > 0 ? Math.sqrt(squares) : 0;
+        if (norm < 0.01) {
+            row.fill(0);
+        } else {
+            for (let i = 0; i < 12; i++) row[i] /= norm;
+        }
+
+        // integral image row: running sum across columns, plus the previous row
+        const cum = new Float64Array(12);
+        let running = 0;
+        for (let i = 0; i < 12; i++) {
+            running += row[i];
+            cum[i] = running;
+        }
+        if (integral.length > 0) {
+            const prev = integral[integral.length - 1];
+            for (let i = 0; i < 12; i++) cum[i] += prev[i];
+        }
+        integral.push(cum);
+
+        if (integral.length >= maxWidth) {
+            const offset = integral.length - maxWidth;
+            let bits = 0;
+            for (const [type, y, h, w, t0, t1, t2] of CP_CLASSIFIERS) {
+                const value = cpApplyFilter(integral, type, offset, y, w, h);
+                const q = value < t1 ? (value < t0 ? 0 : 1) : (value < t2 ? 2 : 3);
+                bits = ((bits << 2) | CP_GRAY[q]) >>> 0;
+            }
+            sub.push(bits);
+        }
+    }
+
+    const raw = Uint32Array.from(sub);
+    return { raw, fingerprint: cpEncode(raw) };
+}
+
+// ---------- Getting audio from a file and into the fingerprinter ----------
+
+const ACOUSTID_LOOKUP_URL = 'https://api.acoustid.org/v2/lookup';
+const ACOUSTID_SECONDS = 120; // how much of the song is fingerprinted
+
+function getAcoustidKey() {
+    try { return (localStorage.getItem('acoustidApiKey') || '').trim(); } catch (e) { return ''; }
+}
+
+function saveAcoustidKey() {
+    const input = document.getElementById('acoustidKeyInput');
+    if (!input) return;
+    try { localStorage.setItem('acoustidApiKey', input.value.trim()); } catch (e) { console.warn('Could not save AcoustID key', e); }
+    const status = document.getElementById('acoustidKeyStatus');
+    if (status) status.textContent = input.value.trim() ? 'Saved. Audio matching is on.' : 'No key saved. Audio matching is off.';
+}
+
+// Decode the start of an audio file to 11025 Hz mono 16-bit samples
+async function decodeForFingerprint(blob, startOffset = 0, maxSeconds = ACOUSTID_SECONDS) {
+    const arrayBuffer = await blob.arrayBuffer();
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    let decoded;
+    try {
+        decoded = await ctx.decodeAudioData(arrayBuffer);
+    } finally {
+        if (ctx.close) ctx.close().catch(() => {});
+    }
+
+    const available = Math.max(0, decoded.duration - startOffset);
+    const seconds = Math.min(maxSeconds, available);
+    if (seconds < 10) throw new Error('The audio is too short to fingerprint.');
+
+    const length = Math.ceil(seconds * CP_SAMPLE_RATE);
+    const offline = new OfflineAudioContext(1, length, CP_SAMPLE_RATE); // resamples + mixes down to mono
+    const source = offline.createBufferSource();
+    source.buffer = decoded;
+    source.connect(offline.destination);
+    source.start(0, startOffset, seconds);
+    const rendered = await offline.startRendering();
+
+    const floats = rendered.getChannelData(0);
+    const samples = new Int16Array(floats.length);
+    for (let i = 0; i < floats.length; i++) {
+        const v = Math.max(-1, Math.min(1, floats[i]));
+        samples[i] = Math.round(v < 0 ? v * 32768 : v * 32767);
+    }
+    return { samples, fullDuration: decoded.duration };
+}
+
+// Ask AcoustID which recordings match a fingerprint. Tries a normal request first and
+// falls back to JSONP (script tag) in case the browser blocks the normal one.
+async function acoustidLookup(apiKey, fingerprint, duration) {
+    const params = {
+        client: apiKey,
+        meta: 'recordings',
+        duration: String(Math.round(duration)),
+        fingerprint
+    };
+
+    try {
+        const response = await fetch(ACOUSTID_LOOKUP_URL, {
+            method: 'POST',
+            body: new URLSearchParams({ ...params, format: 'json' })
+        });
+        return await response.json();
+    } catch (networkOrCorsError) {
+        console.warn('AcoustID normal request failed, trying JSONP:', networkOrCorsError);
+    }
+
+    return new Promise((resolve, reject) => {
+        const cbName = 'acoustidCb_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+        const script = document.createElement('script');
+        const cleanup = () => {
+            delete window[cbName];
+            script.remove();
+            clearTimeout(timer);
+        };
+        const timer = setTimeout(() => {
+            cleanup();
+            reject(new Error('AcoustID did not respond.'));
+        }, 20000);
+        window[cbName] = (data) => {
+            cleanup();
+            resolve(data);
+        };
+        script.onerror = () => {
+            cleanup();
+            reject(new Error('Could not reach AcoustID (check your internet connection).'));
+        };
+        script.src = `${ACOUSTID_LOOKUP_URL}?${new URLSearchParams({ ...params, format: 'jsonp', jsoncallback: cbName })}`;
+        document.head.appendChild(script);
+    });
+}
+
+// Turn one MusicBrainz recording (with releases/tags) into the same result shape the name search uses
+function mbRecordingToResult(rec, score) {
+    const credits = rec['artist-credit'] || [];
+    const artist = credits.map(c => (c.name || (c.artist && c.artist.name) || '') + (c.joinphrase || '')).join('').trim();
+    if (!artist || !rec.title) return null;
+
+    const release = mbPickRelease(rec);
+    const dateStr = rec['first-release-date'] || (release && release.date) || '';
+    const yearMatch = String(dateStr).match(/^\d{4}/);
+
+    return {
+        artist,
+        name: rec.title,
+        mbid: rec.id,
+        artistMbid: (credits[0] && credits[0].artist && credits[0].artist.id) || null,
+        score,
+        album: release && release.title ? release.title : null,
+        year: yearMatch ? yearMatch[0] : null,
+        duration: rec.length ? rec.length / 1000 : null,
+        tags: mbTagNames([...(rec.genres || []), ...(rec.tags || [])], 6)
+    };
+}
+
+// Identify a song by its audio. Returns { results: [...], note } where results may be empty.
+// Never throws: problems come back as a note explaining why we fell back to the file name.
+async function identifySongByAudio(filename, setStatus) {
+    const apiKey = getAcoustidKey();
+    if (!apiKey) {
+        return { results: [], note: 'Audio matching is off. Add a free AcoustID key in Settings to identify songs by their sound. Showing file name results instead.' };
+    }
+
+    const file = audioFiles.find(f => f.name === filename);
+    if (!file || file.isYouTube) {
+        return { results: [], note: null }; // nothing to listen to (e.g. a YouTube entry)
+    }
+    const blob = file.isVirtual ? file.sourceFileHandle : file;
+    if (!blob || typeof blob.arrayBuffer !== 'function') {
+        return { results: [], note: null };
+    }
+    const startOffset = file.isVirtual ? (file.trimStart || 0) : 0;
+
+    try {
+        setStatus('Listening to the audio… (decoding)');
+        const { samples, fullDuration } = await decodeForFingerprint(blob, startOffset);
+
+        setStatus('Listening to the audio… (creating fingerprint)');
+        await new Promise(resolve => setTimeout(resolve, 0)); // let the status paint
+        const { fingerprint } = chromaprintFingerprint(samples);
+
+        let duration = fullDuration;
+        if (file.isVirtual && file.trimEnd != null) duration = Math.max(1, file.trimEnd - startOffset);
+
+        setStatus('Listening to the audio… (matching)');
+        const data = await acoustidLookup(apiKey, fingerprint, duration);
+        if (data.status !== 'ok') {
+            const msg = (data.error && data.error.message) || 'unknown error';
+            console.error('AcoustID error:', data);
+            return { results: [], note: `Audio matching failed (${msg}). Showing file name results instead.` };
+        }
+
+        // Best-scoring matches first, one entry per recording
+        const found = [];
+        const seen = new Set();
+        const matches = (data.results || []).slice().sort((a, b) => (b.score || 0) - (a.score || 0));
+        for (const match of matches) {
+            if ((match.score || 0) < 0.5) continue;
+            for (const rec of (match.recordings || [])) {
+                if (rec.id && !seen.has(rec.id)) {
+                    seen.add(rec.id);
+                    found.push({
+                        id: rec.id,
+                        score: Math.round((match.score || 0) * 100),
+                        title: rec.title || null,
+                        artist: (rec.artists || []).map(a => (a.name || '') + (a.joinphrase || '')).join('').trim(),
+                        duration: rec.duration || null
+                    });
+                }
+            }
+        }
+        if (found.length === 0) {
+            return { results: [], note: 'No audio match found. Showing file name results instead.' };
+        }
+
+        setStatus('Listening to the audio… (getting song details)');
+        const results = [];
+        const dedupe = new Set();
+        let detailsMissing = false;
+        for (const candidate of found.slice(0, 3)) {
+            try {
+                const rec = await mbFetch(`recording/${candidate.id}`, { inc: 'artist-credits releases release-groups genres tags' }, 2);
+                const result = mbRecordingToResult(rec, candidate.score);
+                if (!result) continue;
+                const key = result.artist.toLowerCase() + '|' + result.name.toLowerCase();
+                if (dedupe.has(key)) continue;
+                dedupe.add(key);
+                results.push(result);
+            } catch (error) {
+                console.warn('Could not load matched recording', candidate.id, error);
+                // MusicBrainz is busy: still show what AcoustID itself told us (artist + title)
+                if (candidate.title && candidate.artist) {
+                    const key = candidate.artist.toLowerCase() + '|' + candidate.title.toLowerCase();
+                    if (!dedupe.has(key)) {
+                        dedupe.add(key);
+                        detailsMissing = true;
+                        results.push({
+                            artist: candidate.artist, name: candidate.title, mbid: candidate.id, artistMbid: null,
+                            score: candidate.score, album: null, year: null, duration: candidate.duration, tags: []
+                        });
+                    }
+                }
+            }
+        }
+        if (results.length === 0) {
+            return { results: [], note: 'The audio matched, but the song details could not be loaded. Showing file name results instead.' };
+        }
+        const matchedNote = detailsMissing
+            ? 'Matched by audio, but MusicBrainz is busy so album, year and tags are missing. Search by name again in a minute to fill them in.'
+            : 'Matched by audio. Not what you expected? Search by name in the box above.';
+        return { results, note: matchedNote };
+    } catch (error) {
+        console.error('Audio identification failed:', error);
+        return { results: [], note: `Audio matching was not possible (${error.message || error}). Showing file name results instead.` };
+    }
+}
+
+// Small banner shown above the results to explain where they came from
+function buildIdentifyNote(note) {
+    const noteDiv = document.createElement('div');
+    noteDiv.style.cssText = 'color: var(--accent-color-bright); font-size: 12px; margin-bottom: 12px; padding: 8px 10px; border: 1px solid #333; border-radius: 6px; background: #1f1f1f;';
+    noteDiv.textContent = note;
+    return noteDiv;
+}
+
+// Bumped every time a new identify/search starts, so a slow audio match can't overwrite a newer search
+let audioIdentifyRunId = 0;
+
+// Fill in the saved key on the settings screen
+(function initAcoustidKeyInput() {
+    const input = document.getElementById('acoustidKeyInput');
+    if (input) {
+        input.value = getAcoustidKey();
+        const status = document.getElementById('acoustidKeyStatus');
+        if (status) status.textContent = input.value ? 'Audio matching is on.' : 'No key saved. Audio matching is off.';
+    }
+})();
+
 
 // Calculate string similarity (0-1)
 function stringSimilarity(str1, str2) {
@@ -6934,10 +7676,10 @@ function editDistance(s1, s2) {
 }
 
 // Calculate duration similarity score (0-1)
-function durationSimilarity(fileDuration, lastfmDuration) {
-    if (!fileDuration || !lastfmDuration) return null; // Can't compare if either is missing
+function durationSimilarity(fileDuration, databaseDuration) {
+    if (!fileDuration || !databaseDuration) return null; // Can't compare if either is missing
     
-    const difference = Math.abs(fileDuration - lastfmDuration);
+    const difference = Math.abs(fileDuration - databaseDuration);
     const toleranceSeconds = Math.max(15, fileDuration * 0.10); // 10% or 15 seconds
     
     if (difference <= toleranceSeconds) {
@@ -6953,7 +7695,7 @@ function durationSimilarity(fileDuration, lastfmDuration) {
     }
 }
 
-// Attempt to automatically identify a song with Last.fm
+// Attempt to automatically identify a song with the music identifier
 async function autoIdentifySong(filename) {
     const config = getSongConfig(filename);
     
@@ -6980,9 +7722,10 @@ async function autoIdentifySong(filename) {
 
 // If we have artist and title (from metadata or filename), search with both
 // This prevents "Machine Head" (title) from returning "Machine Head" (band)
+const knownDuration = songDurations[filename] || null;
 let searchResults = artist && title 
-    ? await searchLastFM(query, 5, artist, title)
-    : await searchLastFM(query, 5);
+    ? await searchRecordings(query, 6, artist, title, knownDuration)
+    : await searchRecordings(query, 6, null, null, knownDuration);
 
 if (searchResults.length === 0) {
     config.identified = false;
@@ -6990,11 +7733,10 @@ if (searchResults.length === 0) {
 }
 
 // CRITICAL FIX: Re-sort results by listener count (descending)
-// Last.fm returns by "relevance" which prioritizes shorter artist names
-// We want the most popular version first for better auto-identification
+// Sort exact matches first, then by the identifier's own match score
 searchResults.sort((a, b) => {
-    const listenersA = parseInt(a.listeners) || 0;
-    const listenersB = parseInt(b.listeners) || 0;
+    const listenersA = a.score || 0;
+    const listenersB = b.score || 0;
     
     // Determine if each result is an exact match
     const comparisonStringA = artist && title ? `${a.artist} ${a.name}` : a.name;
@@ -7051,15 +7793,11 @@ if (isTitleOnly) {
         // Get file duration if available
         const fileDuration = songDurations[filename] || null;
         
-        // Fetch track info to get Last.fm duration
-        let lastfmDuration = null;
-        if (fileDuration) {
-            const trackInfo = await getTrackInfo(result.artist, result.name);
-            lastfmDuration = trackInfo.duration;
-        }
+        // Duration comes back with the search result, no extra request needed
+        const databaseDuration = result.duration || null;
         
         // Calculate duration similarity
-        const durSimilarity = durationSimilarity(fileDuration, lastfmDuration);
+        const durSimilarity = durationSimilarity(fileDuration, databaseDuration);
         
         // Adjust overall similarity based on duration match
         let adjustedSimilarity = similarity;
@@ -7079,7 +7817,10 @@ if (isTitleOnly) {
             similarity: adjustedSimilarity,
             originalSimilarity: similarity,
             durationMatch: durSimilarity,
-            listeners: parseInt(result.listeners) || 0,
+            dbScore: result.score || 0,
+            mbid: result.mbid,
+            artistMbid: result.artistMbid,
+            tags: result.tags || [],
             isTopResult: i === 0
         });
     }
@@ -7096,31 +7837,15 @@ if (isTitleOnly) {
         console.log(`✓ High confidence match (${(highConfidenceMatch.similarity * 100).toFixed(1)}%): ${filename}`);
     }
     
-    // STRATEGY 2: Popularity-based acceptance for medium confidence matches
+    // STRATEGY 2: Database-score acceptance for medium confidence matches
     if (!selectedMatch) {
         // Get top result from original search order
         const topResult = matches.find(m => m.isTopResult);
         
-        // Check if top result has medium confidence (60-84% similarity)
-        if (topResult && topResult.similarity >= 0.60 && topResult.similarity < 0.85) {
-            
-            // Get second most popular result for comparison
-            const secondResult = searchResults.length > 1 ? matches.find(m => !m.isTopResult) : null;
-            
-            if (secondResult && secondResult.listeners > 0) {
-                // Calculate popularity ratio
-                const popularityRatio = topResult.listeners / secondResult.listeners;
-                
-                // If top result is 5x more popular, accept it
-                if (popularityRatio >= 10) {
-                    selectedMatch = topResult;
-                    console.log(`✓ Popularity-based match (${(topResult.similarity * 100).toFixed(1)}%, ${popularityRatio.toFixed(1)}x more popular): ${filename}`);
-                }
-            } else if (topResult.listeners >= 500000) {
-                // If top result is popular (50k+ listeners) and no comparison available, accept it
-                selectedMatch = topResult;
-                console.log(`✓ High popularity match (${(topResult.similarity * 100).toFixed(1)}%, ${topResult.listeners.toLocaleString()} listeners): ${filename}`);
-            }
+        // Medium confidence on text, but the identifier itself is very sure (score 95+)
+        if (topResult && topResult.similarity >= 0.60 && topResult.similarity < 0.90 && topResult.dbScore >= 95) {
+            selectedMatch = topResult;
+            console.log(`✓ Identifier-score match (${(topResult.similarity * 100).toFixed(1)}% text, score ${topResult.dbScore}): ${filename}`);
         }
         
         // STRATEGY 3: Relaxed threshold for title-only searches with top result
@@ -7143,8 +7868,8 @@ if (isTitleOnly) {
         // Only add tags if tags are NOT locked
         if (!hasLockedTags) {
             // Get tags for this match
-            const trackTags = await getTrackTags(selectedMatch.artist, selectedMatch.track);
-            const artistTags = await getArtistTags(selectedMatch.artist);
+            const trackTags = await getTrackTags(selectedMatch.mbid, selectedMatch.tags);
+            const artistTags = await getArtistTags(selectedMatch.artist, selectedMatch.artistMbid);
             const allTags = [...new Set([...trackTags, ...artistTags])]; // Remove duplicates
             
             // Add tags that have at least some content
@@ -7242,13 +7967,13 @@ function showReviewStep(artist, title, tags = [], album = null, year = null) {
                         const allTags = [...newTagsFiltered, ...existingTags];
                         
                         return allTags.map(tag => {
-                            const isNewFromLastFM = newTagsFiltered.includes(tag);
+                            const isNewFromIdentifier = newTagsFiltered.includes(tag);
                             const isSelected = true; // All tags are selected by default
                             return `
                                 <span class="lastfm-tag-chip ${isSelected ? 'selected' : 'deselected'}" 
                                       data-tag="${tag}" 
                                       onclick="toggleReviewTag(this)"
-                                      style="${isNewFromLastFM ? '' : 'opacity: 0.6; font-style: italic;'}">
+                                      style="${isNewFromIdentifier ? '' : 'opacity: 0.6; font-style: italic;'}">
                                     ${tag}
                                 </span>
                             `;
@@ -7303,10 +8028,10 @@ function showSearchResults() {
         }
         
         // Add listeners count display if available
-        if (result.listeners > 0) {
+        if (result.score > 0) {
             const listenersDiv = document.createElement('div');
             listenersDiv.style.cssText = 'color: #888; font-size: 11px; margin-top: 5px; padding: 0 10px;';
-            listenersDiv.textContent = `👥 ${result.listeners.toLocaleString()} listeners`;
+            listenersDiv.textContent = `Match ${result.score}%`;
             resultDiv.appendChild(listenersDiv);
         }
         
@@ -7348,7 +8073,7 @@ function conformTagToExisting(newTag) {
     return capitalizeTag(newTag);
 }
 
-// Open Last.fm identification modal for a specific song
+// Open the music identifier identification modal for a specific song
 async function openLastFMIdentifyModalForSong(filename) {
     // Store which song we're identifying
     songBeingIdentified = filename;
@@ -7375,10 +8100,29 @@ async function openLastFMIdentifyModalForSong(filename) {
     
     document.getElementById('lastfmSearchInput').value = searchQuery;
     
-    // Perform initial search with smart search enabled (uses artist+track if available)
-    await performLastFMSearch(true);
+    // Step 1: try to recognize the song from its audio (needs a free AcoustID key)
+    const runId = ++audioIdentifyRunId;
+    const resultsContainer = document.getElementById('lastfmResultsContainer');
+    const setStatus = (text) => {
+        if (runId === audioIdentifyRunId && songBeingIdentified === filename) {
+            resultsContainer.innerHTML = `<div style="text-align: center; padding: 20px; color: #888;">${text}</div>`;
+        }
+    };
+    setStatus('Listening to the audio…');
+    const audioMatch = await identifySongByAudio(filename, setStatus);
+    
+    // Stop if the window was closed or a manual search was started while we were listening
+    if (runId !== audioIdentifyRunId || songBeingIdentified !== filename) return;
+    
+    if (audioMatch.results.length > 0) {
+        // Audio match found: show those results
+        await performLastFMSearch(false, audioMatch.results, audioMatch.note);
+    } else {
+        // Step 2: fall back to searching by file name (artist+track if available)
+        await performLastFMSearch(true, null, audioMatch.note);
+    }
 }
-// Close Last.fm identification modal
+// Close the music identifier identification modal
 function closeLastFMIdentifyModal() {
     document.getElementById('lastfmIdentifyOverlay').style.display = 'none';
     selectedLastFMResult = null;
@@ -7907,7 +8651,7 @@ async function confirmTagMerge(sourceTag, targetTag) {
     // Ensure target tag exists in masterTags
     if (!masterTags[targetTag]) {
         masterTags[targetTag] = {
-            category: sourceData.category || 'LastFM Tags',
+            category: normalizeTagCategory(sourceData.category) || 'Music Identifier Tags',
             songCount: 0,
             color: sourceData.color || '#ff6b35',
             weight: sourceData.weight || 5
@@ -7927,6 +8671,11 @@ async function confirmTagMerge(sourceTag, targetTag) {
         }
     });
     
+    // Carry over the playlist order
+    if (sourceData.order) {
+        masterTags[targetTag].order = [...new Set([...(masterTags[targetTag].order || []), ...sourceData.order])];
+    }
+
     // Delete source tag from masterTags
     delete masterTags[sourceTag];
     
@@ -7965,31 +8714,34 @@ document.getElementById('masterTagSortOrder')?.addEventListener('change', render
 // Store selected result
 let selectedLastFMResult = null;
 
-async function performLastFMSearch(useSmartSearch = false) {
+async function performLastFMSearch(useSmartSearch = false, presetResults = null, note = null) {
     const query = document.getElementById('lastfmSearchInput').value.trim();
-    if (!query) return;
+    if (!query && !presetResults) return;
     
     // Increment search ID to invalidate previous searches
     currentSearchId++;
     const thisSearchId = currentSearchId;
+    audioIdentifyRunId++; // a newer search invalidates any audio match still in progress
     
     const resultsContainer = document.getElementById('lastfmResultsContainer');
     resultsContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #888;">Searching...</div>';
     
-    let results;
+    let results = presetResults;
     
     // Check if query contains " - " (hyphen surrounded by spaces) for manual artist-track search
     const hasHyphenWithSpaces = / - /.test(query);
     
     // Use smart search (artist+track) if requested and no hyphen/by detected
-    if (useSmartSearch) {
+    if (presetResults) {
+        // Results were already supplied by audio matching, nothing to search
+    } else if (useSmartSearch) {
         const parsed = parseFilename(query);
         if (parsed.artist && parsed.title) {
             // We have both artist and title, use smart search
-            results = await searchLastFM(query, 10, parsed.artist, parsed.title);
+            results = await searchRecordings(query, 10, parsed.artist, parsed.title);
         } else {
             // Title only, use regular search
-            results = await searchLastFM(query, 10);
+            results = await searchRecordings(query, 10);
         }
     } else if (hasHyphenWithSpaces) {
         // User typed manually with " - " format, parse as artist - track
@@ -7998,14 +8750,14 @@ async function performLastFMSearch(useSmartSearch = false) {
         const track = parts.slice(1).join(' - ').trim(); // Handle multiple " - " in track name
         
         if (artist && track) {
-            results = await searchLastFM(query, 10, artist, track);
+            results = await searchRecordings(query, 10, artist, track);
         } else {
             // Fallback to regular search if parsing fails
-            results = await searchLastFM(query, 10);
+            results = await searchRecordings(query, 10);
         }
     } else {
         // User typed manually without " - ", use regular search (track name only)
-        results = await searchLastFM(query, 10);
+        results = await searchRecordings(query, 10);
     }
     
     // Check if this search has been cancelled
@@ -8014,15 +8766,23 @@ async function performLastFMSearch(useSmartSearch = false) {
         return;
     }
     
+    if (!presetResults && lastSearchSource === 'itunes' && results.length > 0) {
+        const backupNote = "MusicBrainz is busy right now, so these results come from Apple's music catalog. They include a genre but not detailed tags. Search again in a minute for full tags.";
+        note = note ? note + ' ' + backupNote : backupNote;
+    }
+
     if (results.length === 0) {
-        resultsContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #888;">No results found</div>';
+        resultsContainer.innerHTML = mbLastError
+            ? `<div style="text-align: center; padding: 20px; color: #f44336;">${mbLastError}</div>`
+            : '<div style="text-align: center; padding: 20px; color: #888;">No results found</div>';
+        if (note) resultsContainer.insertBefore(buildIdentifyNote(note), resultsContainer.firstChild);
         return;
     }
 
     // Filter out results where the artist name appears duplicated in the track name
-    // This happens when Last.fm incorrectly parses "Artist - Title" as artist name
+    // This happens when the music identifier incorrectly parses "Artist - Title" as artist name
     const parsed = parseFilename(query);
-    if (parsed.artist && parsed.title) {
+    if (!presetResults && parsed.artist && parsed.title) {
         results = results.filter(result => {
             // Check if the result has the artist name duplicated
             // e.g., "Emmure - Emmure" when we searched for artist="Emmure" track="Solar Flare Homicide"
@@ -8042,10 +8802,10 @@ async function performLastFMSearch(useSmartSearch = false) {
     }
     
     // CRITICAL FIX: Re-sort results by listener count (descending)
-    // Last.fm returns by "relevance" - we want most popular first
-    results.sort((a, b) => {
-        const listenersA = parseInt(a.listeners) || 0;
-        const listenersB = parseInt(b.listeners) || 0;
+    // the music identifier returns by "relevance" - we want most popular first
+    if (!presetResults) results.sort((a, b) => {
+        const listenersA = a.score || 0;
+        const listenersB = b.score || 0;
         
         // Determine if each result is an exact match
         const isExactA = query.toLowerCase() === `${a.artist} ${a.name}`.toLowerCase() || 
@@ -8061,6 +8821,7 @@ async function performLastFMSearch(useSmartSearch = false) {
         return listenersB - listenersA;
     });
     resultsContainer.innerHTML = '';
+    if (note) resultsContainer.appendChild(buildIdentifyNote(note));
 
     // Store results for later (for back button)
     window.lastFMSearchResults = [];
@@ -8073,32 +8834,31 @@ async function performLastFMSearch(useSmartSearch = false) {
             return;
         }
         
-        const trackTags = await getTrackTags(result.artist, result.name);
+        // Song tags, album, year and length already came back with the search result
+        const trackTags = result.tags || [];
         
-        // Check again after async operation
-        if (thisSearchId !== currentSearchId) return;
-        
-        const artistTags = await getArtistTags(result.artist);
+        // Artist tags need one (cached) lookup per artist
+        const artistTags = await getArtistTags(result.artist, result.artistMbid);
         
         // Check again after async operation
         if (thisSearchId !== currentSearchId) return;
         
         const allTags = [...new Set([...trackTags, ...artistTags])];
         
-// Fetch detailed track info to get album, year, and duration
-        const trackInfo = await getTrackInfo(result.artist, result.name);
+        const trackInfo = { album: result.album, year: result.year, duration: result.duration };
         
         // Final check after all async operations
         if (thisSearchId !== currentSearchId) return;
         
         // Store listeners along with other data
-        const listeners = parseInt(result.listeners) || 0;
+        const listeners = 0;
         
         window.lastFMSearchResults.push({
             artist: result.artist,
             track: result.name,
             tags: allTags,
             listeners: listeners,
+            score: result.score || 0,
             album: trackInfo.album || null,
             year: trackInfo.year || null,
             duration: trackInfo.duration || null
@@ -8129,15 +8889,15 @@ async function performLastFMSearch(useSmartSearch = false) {
         
 // Add listeners count and duration display
         const metaInfo = [];
-        if (listeners > 0) {
-            metaInfo.push(`👥 ${listeners.toLocaleString()} listeners`);
+        if (result.score > 0) {
+            metaInfo.push(`Match ${result.score}%`);
         }
         
-        // Show Last.fm duration and file duration for comparison
+        // Show the music identifier duration and file duration for comparison
         if (trackInfo.duration || (songBeingIdentified && songDurations[songBeingIdentified])) {
             let durationText = '⏱ ';
             
-            // Last.fm duration
+            // the music identifier duration
             if (trackInfo.duration) {
                 const minutes = Math.floor(trackInfo.duration / 60);
                 const seconds = Math.floor(trackInfo.duration % 60);
@@ -8210,7 +8970,7 @@ async function confirmLastFMIdentification() {
     conformedTags.forEach(tag => {
         if (!masterTags[tag]) {
             masterTags[tag] = {
-                category: 'LastFM Tags',
+                category: 'Music Identifier Tags',
                 songCount: 0,
                 color: '#ff6b35',
                 weight: 5
@@ -8630,6 +9390,7 @@ function showTagInput() {
 
 // Toggle tag selection for current song
 function toggleSongTag(tagName) {
+    syncPlaylistOrders();
         if (!selectedSongTags.has(tagName) && blacklistedTags.has(tagName)) {
         blacklistedTags.delete(tagName);
         console.log(`Removed "${tagName}" from blacklist (manually added)`);
@@ -8653,6 +9414,14 @@ function toggleSongTag(tagName) {
         }
         
         const adding = !selectedSongTags.has(tagName);
+
+        // Playlist tags take new songs in the order they appear on screen.
+        if (adding && masterTags[tagName]?.category === 'Playlist') {
+            const chosen = new Set(unlockedSongs.filter(n => !(getSongConfig(n).tags || []).includes(tagName)));
+            const onScreen = audioFiles.map(f => f.name).filter(n => chosen.has(n));
+            const order = (masterTags[tagName].order || []).filter(n => !chosen.has(n));
+            masterTags[tagName].order = [...new Set([...order, ...onScreen])];
+        }
         
         unlockedSongs.forEach(filename => {
             const config = getSongConfig(filename);
@@ -9442,6 +10211,7 @@ function toggleSongSelection(event, file) {
 
 // Update the audioFiles list based on current filter and shuffle state
 function updateAudioFilesList() {
+    syncPlaylistOrders();
     // Shadow the global with a per-refresh memoized version (big speedup at 7000 songs)
     const getSongConfig = makeMemoizedConfigGetter();
     // Get filtered files based on selected tags
@@ -12396,12 +13166,179 @@ function toggleSortOrder() {
     updateAudioFilesList();
 }
 
+// ==================== PLAYLIST ORDER ====================
+// The custom order lives on the tag (masterTags[tag].order), so it saves and exports with the config.
+function playlistSongLabel(file) {
+    const c = getSongConfig(file.name);
+    return (c.identified && c.title) || file.title || file.name;
+}
+
+// Keeps each playlist's list in step with its tags: newly tagged songs go to the bottom,
+// untagged songs drop out. A playlist seen for the first time starts alphabetically.
+function syncPlaylistOrders() {
+    const names = new Set(Object.keys(songConfig));
+    Object.values(youtubeConfig.playlists || {}).forEach(p => Object.keys(p.videos || {}).forEach(id => names.add(id)));
+    if (!names.size) return;
+    const alpha = (a, b) => _sortCollator.compare(playlistSongLabel({ name: a }).toLowerCase(), playlistSongLabel({ name: b }).toLowerCase());
+    Object.keys(masterTags).forEach(tag => {
+        if (masterTags[tag].category !== 'Playlist') return;
+        const has = n => (getSongConfig(n).tags || []).includes(tag);
+        // Entries with no config at all (not loaded right now) are kept in place.
+        const kept = (masterTags[tag].order || []).filter(n => !names.has(n) || has(n));
+        const listed = new Set(kept);
+        masterTags[tag].order = kept.concat([...names].filter(n => !listed.has(n) && has(n)).sort(alpha));
+    });
+}
+
+// Saved songs first in saved order; anything not yet placed follows alphabetically.
+function orderForPlaylist(tag, files) {
+    const pos = new Map(((masterTags[tag] && masterTags[tag].order) || []).map((n, i) => [n, i]));
+    const rank = f => pos.has(f.name) ? pos.get(f.name) : pos.size;
+    return [...files].sort((a, b) => rank(a) - rank(b) ||
+        _sortCollator.compare(playlistSongLabel(a).toLowerCase(), playlistSongLabel(b).toLowerCase()));
+}
+
+// Selected playlists play one after another (A to Z by tag); all other songs go last.
+function sortByPlaylistOrder(files) {
+    const tags = [...selectedFilterTags]
+        .filter(t => masterTags[t] && masterTags[t].category === 'Playlist')
+        .sort(_sortCollator.compare);
+    let rest = [...files];
+    const result = [];
+    [...tags, null].forEach(tag => {
+        const group = tag === null ? rest : rest.filter(f => (getSongConfig(f.name).tags || []).includes(tag));
+        if (tag !== null) rest = rest.filter(f => !group.includes(f));
+        const ordered = orderForPlaylist(tag, group);
+        if (!sortAscending) ordered.reverse();
+        result.push(...ordered);
+    });
+    return result;
+}
+
+let playlistEditorTag = null;
+
+function openPlaylistEditor() {
+    syncPlaylistOrders();
+    closePlaylistEditor();
+    const overlay = document.createElement('div');
+    overlay.id = 'playlistEditor';
+    overlay.innerHTML = `
+        <div class="pe-box" role="dialog" aria-modal="true" aria-label="Playlist editor">
+            <div class="pe-head"><h2>Playlist editor</h2><button class="pe-btn" id="peClose">Done</button></div>
+            <div class="pe-tags" id="peTags"></div>
+            <ol class="pe-list" id="peList"></ol>
+        </div>`;
+    document.body.appendChild(overlay);
+    overlay.querySelector('#peClose').onclick = closePlaylistEditor;
+    overlay.onclick = e => { if (e.target === overlay) closePlaylistEditor(); };
+    renderPlaylistEditor();
+}
+
+function closePlaylistEditor() {
+    document.getElementById('playlistEditor')?.remove();
+}
+
+function renderPlaylistEditor() {
+    const tagBox = document.getElementById('peTags');
+    const list = document.getElementById('peList');
+    const tags = Object.keys(masterTags).filter(t => masterTags[t].category === 'Playlist').sort(_sortCollator.compare);
+    tagBox.textContent = tags.length ? '' : 'No playlist tags yet. Add a tag in the Playlist category, apply it to some songs, then come back.';
+    tags.forEach(tag => {
+        const b = document.createElement('button');
+        b.className = 'pe-btn' + (tag === playlistEditorTag ? ' on' : '');
+        b.textContent = tag;
+        b.onclick = () => { playlistEditorTag = tag; renderPlaylistEditor(); };
+        tagBox.appendChild(b);
+    });
+
+    list.textContent = '';
+    if (!tags.includes(playlistEditorTag)) {
+        if (tags.length) list.textContent = 'Select a playlist to see its songs.';
+        return;
+    }
+    const songs = originalOrder.filter(f => {
+        const t = getSongConfig(f.name).tags || [];
+        return t.includes(playlistEditorTag) && !t.includes('DELETE');
+    });
+    if (!songs.length) list.textContent = 'No loaded songs have this tag.';
+    orderForPlaylist(playlistEditorTag, songs).forEach(file => {
+        const row = document.createElement('li');
+        row.dataset.name = file.name;
+        const handle = document.createElement('button');
+        handle.className = 'pe-handle';
+        handle.textContent = '☰';
+        handle.setAttribute('aria-label', 'Move ' + playlistSongLabel(file) + ' (drag, or use arrow keys)');
+        const label = document.createElement('span');
+        const artist = getSongConfig(file.name).artist || file.channel;
+        label.textContent = playlistSongLabel(file) + (artist ? ' by ' + artist : '');
+        row.append(handle, label);
+        handle.onpointerdown = e => startPlaylistDrag(e, row);
+        handle.onkeydown = e => {
+            const other = e.key === 'ArrowUp' ? row.previousElementSibling : e.key === 'ArrowDown' ? row.nextElementSibling : null;
+            if (!other) return;
+            e.preventDefault();
+            e.key === 'ArrowUp' ? list.insertBefore(row, other) : list.insertBefore(other, row);
+            handle.focus();
+            savePlaylistEditorOrder();
+        };
+        list.appendChild(row);
+    });
+}
+
+function startPlaylistDrag(e, row) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const list = row.parentNode;
+    const before = [...list.children].map(r => r.dataset.name).join('\n');
+    let y = e.clientY;
+    row.classList.add('dragging');
+    const reposition = () => {
+        const next = [...list.children].find(r => {
+            const box = r.getBoundingClientRect();
+            return r !== row && y < box.top + box.height / 2;
+        }) || null;
+        if (next !== row.nextElementSibling) list.insertBefore(row, next);
+    };
+    const scroller = setInterval(() => {
+        const box = list.getBoundingClientRect();
+        const step = y < box.top + 40 ? -10 : y > box.bottom - 40 ? 10 : 0;
+        if (step) { list.scrollTop += step; reposition(); }
+    }, 20);
+    const move = ev => { y = ev.clientY; reposition(); };
+    const end = () => {
+        clearInterval(scroller);
+        row.classList.remove('dragging');
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+        if ([...list.children].map(r => r.dataset.name).join('\n') !== before) savePlaylistEditorOrder();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+}
+
+function savePlaylistEditorOrder() {
+    const shown = [...document.querySelectorAll('#peList li')].map(r => r.dataset.name);
+    const visible = new Set(shown);
+    const queue = [...shown];
+    // Songs that aren't loaded right now keep their place in the saved order.
+    const order = (masterTags[playlistEditorTag].order || []).map(n => visible.has(n) ? queue.shift() : n);
+    masterTags[playlistEditorTag].order = order.concat(queue);
+    saveConfigSoon();
+    if (sortBy === 'playlist' && !isShuffled) updateAudioFilesList();
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePlaylistEditor(); });
+
 // Sort files based on current sort settings
 const _sortCollator = new Intl.Collator();
 function sortFiles(files) {
     const getSongConfig = makeMemoizedConfigGetter();
     const sorted = [...files];
     
+    if (sortBy === 'playlist') return sortByPlaylistOrder(sorted);
+
     if (sortBy === 'name' || sortBy === 'title') {
     // Sort by title (use identified title if available, otherwise filename)
     sorted.sort((a, b) => {
@@ -12728,9 +13665,10 @@ function applyDefaultsConfig(defaults, loadedNames) {
     Object.keys(shippedTags).forEach(tag => {
         if (!masterTags[tag]) {
             masterTags[tag] = {
-                category: shippedTags[tag].category || 'LastFM Tags',
+                category: normalizeTagCategory(shippedTags[tag].category) || 'Music Identifier Tags',
                 songCount: 0
             };
+            if (shippedTags[tag].order) masterTags[tag].order = shippedTags[tag].order;
             if (shippedTags[tag].color) masterTags[tag].color = shippedTags[tag].color;
             if (shippedTags[tag].weight) masterTags[tag].weight = shippedTags[tag].weight;
         }
@@ -13382,6 +14320,7 @@ function useMobileFileInput() {
                         });
                         
                         masterTags = loadedConfig.masterTags;
+                migrateLegacyTagCategory();
                         tagAliases = loadedConfig.tagAliases || {};
                         blacklistedTags = new Set(loadedConfig.blacklistedTags || []);
                         
@@ -13574,6 +14513,7 @@ function loadConfigFromLocalStorage() {
                     }
                 });
                 masterTags = loadedConfig.masterTags;
+                migrateLegacyTagCategory();
                 tagAliases = loadedConfig.tagAliases || {};
                 blacklistedTags = new Set(loadedConfig.blacklistedTags || []);
                 
@@ -13608,6 +14548,7 @@ function loadConfigFromLocalStorage() {
                     }
                 });
                 masterTags = settings.masterTags;
+                migrateLegacyTagCategory();
                 tagAliases = settings.tagAliases || {};
                 blacklistedTags = new Set(settings.blacklistedTags || []);
                 clearInvalidTagColorCaches();
@@ -13815,7 +14756,7 @@ function createPlaylistRow(file, index) {
             const identifyBtn = document.createElement('button');
             identifyBtn.className = 'identify-btn';
             identifyBtn.textContent = '🔍';
-            identifyBtn.title = 'Identify with Last.fm';
+            identifyBtn.title = 'Identify song';
             identifyBtn.onclick = (e) => {
                 e.stopPropagation();
                 openLastFMIdentifyModalForSong(file.name);
@@ -13876,7 +14817,7 @@ function createPlaylistRow(file, index) {
             const identifyBtn = document.createElement('button');
             identifyBtn.className = 'identify-btn';
             identifyBtn.textContent = '🔍';
-            identifyBtn.title = 'Identify with Last.fm';
+            identifyBtn.title = 'Identify song';
             identifyBtn.onclick = (e) => {
                 e.stopPropagation();
                 openLastFMIdentifyModalForSong(file.name);
@@ -16352,6 +17293,7 @@ async function mergeJsonFiles() {
             console.log(`Added new tag: ${tagName}`);
         } else {
             // Tag exists in both - merge color and weight from JSON 2 if they exist
+            if (json2Tags[tagName].order) mergedData.masterTags[tagName].order = json2Tags[tagName].order;
             if (json2Tags[tagName].color !== null && json2Tags[tagName].color !== undefined) {
                 mergedData.masterTags[tagName].color = json2Tags[tagName].color;
             }
@@ -18953,80 +19895,81 @@ function loadVirtualTracksFromConfig() {
     }
 }
 
-// Auto-marker functionality using Last.fm album data
+// Auto-marker functionality using album track lengths from the music identifier (MusicBrainz)
 
-// Get album info from Last.fm
-async function getAlbumInfo(artist, album) {
-    const params = new URLSearchParams({
-        method: 'album.getInfo',
-        artist: artist,
-        album: album,
-        api_key: LASTFM_API_KEY,
-        format: 'json'
-    });
-    
+// Get album info (track list with lengths). mbid is the MusicBrainz release id when known.
+async function getAlbumInfo(artist, album, mbid = null) {
     try {
-        const response = await fetch(`${LASTFM_BASE_URL}?${params}`);
-        const data = await response.json();
-        
-        if (data.album && data.album.tracks && data.album.tracks.track) {
-            let tracks = data.album.tracks.track;
-            if (!Array.isArray(tracks)) {
-                tracks = [tracks];
-            }
-            
-            // Extract year from wiki or release date
-            let year = '';
-            if (data.album.wiki && data.album.wiki.published) {
-                // Wiki published date format: "31 Dec 2009, 00:00"
-                const yearMatch = data.album.wiki.published.match(/\d{4}/);
-                if (yearMatch) year = yearMatch[0];
-            }
-            
-            return {
-                album: data.album.name,
-                artist: data.album.artist,
-                year: year,
-                tracks: tracks.map(t => ({
-                    name: t.name,
-                    duration: parseInt(t.duration) || 0, // Duration in seconds
-                    rank: t['@attr'] ? parseInt(t['@attr'].rank) : 0
-                }))
-            };
+        let id = mbid;
+        if (!id) {
+            const found = await mbFetch('release', {
+                query: `release:${mbPhrase(album)} AND artist:${mbPhrase(artist)}`,
+                limit: 1
+            });
+            id = found.releases && found.releases[0] && found.releases[0].id;
         }
-        return null;
+        if (!id) return null;
+
+        const data = await mbFetch(`release/${id}`, { inc: 'recordings artist-credits' });
+        const tracks = [];
+        (data.media || []).forEach(medium => {
+            (medium.tracks || []).forEach(t => {
+                tracks.push({
+                    name: t.title,
+                    duration: Math.round((t.length || (t.recording && t.recording.length) || 0) / 1000), // seconds
+                    rank: tracks.length + 1
+                });
+            });
+        });
+        if (tracks.length === 0) return null;
+
+        const credits = data['artist-credit'] || [];
+        const albumArtist = credits.map(c => (c.name || (c.artist && c.artist.name) || '') + (c.joinphrase || '')).join('').trim() || artist;
+        const yearMatch = String(data.date || '').match(/^\d{4}/);
+
+        return {
+            album: data.title,
+            artist: albumArtist,
+            year: yearMatch ? yearMatch[0] : '',
+            tracks
+        };
     } catch (error) {
-        console.error('Last.fm album search error:', error);
+        console.error('Album lookup error:', error);
         return null;
     }
 }
 
-// Search for albums by artist
+// Search for albums. Every word you type must appear in the album title or the artist name.
 async function searchAlbums(query) {
-    const params = new URLSearchParams({
-        method: 'album.search',
-        album: query,
-        api_key: LASTFM_API_KEY,
-        format: 'json',
-        limit: 10
-    });
-    
-    try {
-        const response = await fetch(`${LASTFM_BASE_URL}?${params}`);
-        const data = await response.json();
-        
-        if (data.results && data.results.albummatches && data.results.albummatches.album) {
-            let albums = data.results.albummatches.album;
-            if (!Array.isArray(albums)) {
-                albums = [albums];
+    const words = mbWords(query);
+    if (words.length === 0) return [];
+
+    const wordClauses = words.map(w => `(release:${w} OR artist:${w})`).join(' AND ');
+
+    // Official releases first; if that finds nothing, allow everything
+    for (const extra of [' AND status:official', '']) {
+        try {
+            const data = await mbFetch('release', { query: wordClauses + extra, limit: 50 });
+            const releases = data.releases || [];
+            const seen = new Set();
+            const albums = [];
+            for (const r of releases) {
+                const credits = r['artist-credit'] || [];
+                const artist = credits.map(c => (c.name || (c.artist && c.artist.name) || '') + (c.joinphrase || '')).join('').trim();
+                if (!artist || !r.title) continue;
+                const key = artist.toLowerCase() + '|' + r.title.toLowerCase();
+                if (seen.has(key)) continue; // many releases of the same album exist; show one
+                seen.add(key);
+                albums.push({ name: r.title, artist, mbid: r.id });
+                if (albums.length >= 12) break;
             }
-            return albums;
+            if (albums.length > 0) return albums;
+        } catch (error) {
+            console.error('Album search error:', error);
+            return [];
         }
-        return [];
-    } catch (error) {
-        console.error('Last.fm album search error:', error);
-        return [];
     }
+    return [];
 }
 
 // Open modal to search for album and auto-place markers
@@ -19111,18 +20054,18 @@ async function searchAlbumsForMarkers() {
             <div style="color: #999; font-size: 13px;">${album.artist}</div>
         `;
         
-        albumDiv.onclick = () => selectAlbumForMarkers(album.artist, album.name);
+        albumDiv.onclick = () => selectAlbumForMarkers(album.artist, album.name, album.mbid);
         resultsContainer.appendChild(albumDiv);
     }
 }
 
 // Select an album and load its tracks
 // Select an album and load its tracks
-async function selectAlbumForMarkers(artist, albumName) {
+async function selectAlbumForMarkers(artist, albumName, mbid = null) {
     const resultsContainer = document.getElementById('albumSearchResults');
     resultsContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #999;">Loading album tracks...</div>';
     
-    const albumInfo = await getAlbumInfo(artist, albumName);
+    const albumInfo = await getAlbumInfo(artist, albumName, mbid);
     
     if (!albumInfo || albumInfo.tracks.length === 0) {
         resultsContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #f44336;">Could not load track information for this album.</div>';
