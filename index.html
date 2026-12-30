@@ -9821,6 +9821,15 @@ function selectFilterTag(tagName) {
         }
     }
     
+    // Selecting a playlist tag switches to playlist order (other sorts can still be picked afterwards)
+    if (tagFilterMode === 'include' && selectedFilterTags.has(tagName) &&
+        masterTags[tagName]?.category === 'Playlist' && sortBy !== 'playlist') {
+        sortBy = 'playlist';
+        sortAscending = true;
+        document.getElementById('sortSelect').value = sortBy;
+        document.getElementById('sortOrderBtn').textContent = '↓';
+    }
+    
     // Clear search bar when clicking a tag
     const searchInput = document.getElementById('searchInput');
     if (searchInput) {
