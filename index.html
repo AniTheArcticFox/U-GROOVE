@@ -2627,6 +2627,8 @@ body.visualizer-fullscreen-active {
 .pe-list li { display: flex; align-items: center; gap: 10px; padding: 4px 8px; background: #222; border-bottom: 1px solid #333; user-select: none; }
 .pe-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pe-list li.dragging { background: #383838; outline: 1px solid var(--accent-color-bright); }
+.pe-num { margin-left: auto; flex-shrink: 0; min-width: 3ch; text-align: right; font-weight: bold; color: var(--accent-color-bright); font-variant-numeric: tabular-nums; cursor: pointer; touch-action: manipulation; }
+.pe-num input { width: 5ch; text-align: right; background: #111; color: #fff; border: 1px solid var(--accent-color-bright); border-radius: 4px; font: inherit; }
 .pe-handle { padding: 8px 10px; background: none; border: 0; color: #aaa; cursor: grab; touch-action: none; }
 </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
@@ -6716,12 +6718,6 @@ if (youtubeConfig && youtubeConfig.playlists) {
     });
 }
     
-    // Remove tags with 0 songs (tags that exist in config but not in loaded songs)
-    Object.keys(masterTags).forEach(tagName => {
-        if (masterTags[tagName].songCount === 0) {
-            delete masterTags[tagName];
-        }
-    });
     
     console.log('Master tags rebuilt. Total tags:', Object.keys(masterTags).length);
 }
@@ -9055,6 +9051,9 @@ function getFilteredTags() {
         filtered = filtered.filter(tag => 
             tag.toLowerCase().includes(tagSearchQuery)
         );
+    } else {
+        // Tags with no songs are kept (with their category) but hidden until used again
+        filtered = filtered.filter(tag => masterTags[tag].songCount > 0 || selectedFilterTags.has(tag) || selectedSongTags.has(tag));
     }
     
     // Sort tags
@@ -9926,10 +9925,6 @@ async function clearAllTags() {
         tagsToRemove.forEach(tag => {
             if (masterTags[tag]) {
                 masterTags[tag].songCount = Math.max(0, (masterTags[tag].songCount || 0) - 1);
-                // Remove tag from master if count reaches 0
-                if (masterTags[tag].songCount === 0) {
-                    delete masterTags[tag];
-                }
             }
         });
         
@@ -13271,7 +13266,15 @@ function renderPlaylistEditor() {
         const label = document.createElement('span');
         const artist = getSongConfig(file.name).artist || file.channel;
         label.textContent = playlistSongLabel(file) + (artist ? ' by ' + artist : '');
-        row.append(handle, label);
+        const num = document.createElement('span');
+        num.className = 'pe-num';
+        num.tabIndex = 0;
+        num.title = 'Double-click to move to a position';
+        num.ondblclick = () => editPlaylistPosition(row);
+        num.onkeydown = e => {
+            if (e.key === 'Enter' && e.target === num) { e.preventDefault(); editPlaylistPosition(row); }
+        };
+        row.append(handle, label, num);
         handle.onpointerdown = e => startPlaylistDrag(e, row);
         handle.onkeydown = e => {
             const other = e.key === 'ArrowUp' ? row.previousElementSibling : e.key === 'ArrowDown' ? row.nextElementSibling : null;
@@ -13283,6 +13286,7 @@ function renderPlaylistEditor() {
         };
         list.appendChild(row);
     });
+    numberPlaylistRows();
 }
 
 function startPlaylistDrag(e, row) {
@@ -13297,7 +13301,10 @@ function startPlaylistDrag(e, row) {
             const box = r.getBoundingClientRect();
             return r !== row && y < box.top + box.height / 2;
         }) || null;
-        if (next !== row.nextElementSibling) list.insertBefore(row, next);
+        if (next !== row.nextElementSibling) {
+            list.insertBefore(row, next);
+            numberPlaylistRows();
+        }
     };
     const scroller = setInterval(() => {
         const box = list.getBoundingClientRect();
@@ -13318,7 +13325,52 @@ function startPlaylistDrag(e, row) {
     window.addEventListener('pointercancel', end);
 }
 
+function numberPlaylistRows() {
+    document.querySelectorAll('#peList .pe-num').forEach((n, i) => {
+        if (!n.querySelector('input')) n.textContent = i + 1;
+    });
+}
+
+// Same behavior as the Ranker: Enter or clicking away moves the song, Escape cancels.
+function editPlaylistPosition(row) {
+    const num = row.querySelector('.pe-num');
+    if (num.querySelector('input')) return;
+    const current = num.textContent;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.inputMode = 'numeric';
+    input.value = current;
+    input.setAttribute('aria-label', 'Move to position');
+    window.getSelection()?.removeAllRanges();
+    num.textContent = '';
+    num.appendChild(input);
+    input.focus();
+    input.select();
+    let done = false;
+    const finish = commit => {
+        if (done) return;
+        done = true;
+        const value = parseInt(input.value, 10);
+        num.textContent = current;
+        if (!commit || isNaN(value) || String(value) === current || !row.isConnected) return;
+        const list = row.parentNode;
+        const others = [...list.children].filter(r => r !== row);
+        list.insertBefore(row, others[Math.max(1, value) - 1] || null);
+        numberPlaylistRows();
+        savePlaylistEditorOrder();
+        row.scrollIntoView({ block: 'nearest' });
+    };
+    input.onkeydown = e => {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation(); // Escape cancels the box without closing the editor
+        finish(e.key === 'Enter');
+    };
+    input.onblur = () => finish(true);
+}
+
 function savePlaylistEditorOrder() {
+    numberPlaylistRows();
     const shown = [...document.querySelectorAll('#peList li')].map(r => r.dataset.name);
     const visible = new Set(shown);
     const queue = [...shown];
@@ -13760,6 +13812,41 @@ async function loadDefaultSongs() {
     }
 }
 
+// Reads a folder and its subfolders. One unreadable file no longer stops the rest.
+async function scanFolder(dirHandle, failed, path = '') {
+    try {
+        for await (const entry of dirHandle.values()) {
+            try {
+                if (entry.kind === 'directory') {
+                    await scanFolder(entry, failed, path + entry.name + '/');
+                    continue;
+                }
+                const file = await entry.getFile().catch(() => entry.getFile()); // retry once
+                if (file.type.startsWith('audio/') || /\.mp3$/i.test(file.name)) {
+                    audioFiles.push(file);
+                    fileHandles.set(file.name, entry);
+                }
+            } catch (err) {
+                console.error('Could not read', path + entry.name, err);
+                failed.push(path + entry.name);
+            }
+        }
+    } catch (err) {
+        console.error('Could not finish reading folder', path || dirHandle.name, err);
+        failed.push((path || dirHandle.name) + ' (folder only partly read)');
+    }
+}
+
+// Tells the user when fewer songs loaded than expected.
+async function warnIfIncomplete(failed, count) {
+    const last = await loadAppState('lastSongCount');
+    const previous = (last && last.value !== undefined ? last.value : last) || 0;
+    if (failed.length || count < previous * 0.95) {
+        alert(`Some songs may not have loaded.\n\nLoaded now: ${count}\nLast time: ${previous || 'unknown'}\nRead errors: ${failed.length}\n${failed.slice(0, 8).join('\n')}\n\nIf this is unexpected, reload the page and try again.`);
+    }
+    if (!failed.length) await saveAppState('lastSongCount', count);
+}
+
 async function selectFolder() {
     // Request storage access for Safari/iOS
     if (document.requestStorageAccess) {
@@ -13790,21 +13877,9 @@ async function selectFolder() {
             // Load or create configuration file
             await loadOrCreateConfig(dirHandle);
             
-            async function loadFilesRecursively(dirHandle, path = '') {
-                for await (const entry of dirHandle.values()) {
-                    if (entry.kind === 'file') {
-                        const file = await entry.getFile();
-                        if (file.type.startsWith('audio/') || file.name.endsWith('.mp3')) {
-                            audioFiles.push(file);
-                            fileHandles.set(file.name, entry);
-                        }
-                    } else if (entry.kind === 'directory') {
-                        await loadFilesRecursively(entry, path + entry.name + '/');
-                    }
-                }
-            }
 
-            await loadFilesRecursively(dirHandle);
+            const failed = [];
+            await scanFolder(dirHandle, failed);
 
             if (audioFiles.length === 0) {
                 playlist.innerHTML = '<div class="empty-state">No audio files found in the selected folder.</div>';
@@ -13818,6 +13893,7 @@ async function selectFolder() {
                 console.log('Could not save metadata cache:', storageErr);
             }
 
+            await warnIfIncomplete(failed, audioFiles.length);
             originalOrder = sortFiles(audioFiles);
             audioFiles = [...originalOrder];
 
@@ -13871,12 +13947,6 @@ async function selectFolder() {
                     }
                 });
                 
-                // Remove tags with 0 songs
-                Object.keys(masterTags).forEach(tagName => {
-                    if (masterTags[tagName].songCount === 0) {
-                        delete masterTags[tagName];
-                    }
-                });
                 
                 console.log('Master tags song counts updated. Total tags:', Object.keys(masterTags).length);
             }
@@ -13931,6 +14001,7 @@ async function restorePreviousFolders() {
         audioFiles = [];
         fileHandles.clear();
         let successfulFolders = 0;
+        const failed = [];
         
         for (let i = 0; i < savedHandles.length; i++) {
             const handle = savedHandles[i];
@@ -13948,27 +14019,16 @@ async function restorePreviousFolders() {
                     }
                     
                     // Load files recursively
-                    async function loadFilesRecursively(dirHandle, path = '') {
-                        for await (const entry of dirHandle.values()) {
-                            if (entry.kind === 'file') {
-                                const file = await entry.getFile();
-                                if (file.type.startsWith('audio/') || file.name.endsWith('.mp3')) {
-                                    audioFiles.push(file);
-                                    fileHandles.set(file.name, entry);
-                                }
-                            } else if (entry.kind === 'directory') {
-                                await loadFilesRecursively(entry, path + entry.name + '/');
-                            }
-                        }
-                    }
                     
-                    await loadFilesRecursively(handle);
+                    await scanFolder(handle, failed);
                     successfulFolders++;
                 } else {
                     console.log(`Permission denied for folder ${i + 1}`);
+                    failed.push(`${handle.name} (permission denied)`);
                 }
             } catch (err) {
                 console.error(`Error accessing saved folder ${i + 1}:`, err);
+                failed.push(`${handle.name} (could not be opened)`);
             }
         }
         
@@ -13979,7 +14039,8 @@ async function restorePreviousFolders() {
         }
         
         // Process loaded files
-        originalOrder = sortFiles(audioFiles);
+        await warnIfIncomplete(failed, audioFiles.length);
+            originalOrder = sortFiles(audioFiles);
         audioFiles = [...originalOrder];
         
         await loadMetadataWithCache(savedHandles[0]);
@@ -14016,11 +14077,6 @@ async function restorePreviousFolders() {
                 }
             });
             
-            Object.keys(masterTags).forEach(tagName => {
-                if (masterTags[tagName].songCount === 0) {
-                    delete masterTags[tagName];
-                }
-            });
         }
         
         displayPlaylist();
@@ -17317,13 +17373,6 @@ async function mergeJsonFiles() {
         console.log(`Updated tag count for ${tagName}: ${count}`);
     });
     
-    // Remove tags with 0 songs
-    Object.keys(mergedData.masterTags).forEach(tagName => {
-        if (mergedData.masterTags[tagName].songCount === 0) {
-            delete mergedData.masterTags[tagName];
-            console.log(`Removed tag with 0 songs: ${tagName}`);
-        }
-    });
     
     // Merge tag aliases from JSON 2
     if (json2Data.tagAliases) {
@@ -20504,7 +20553,7 @@ function populateSimilarityTagSelect() {
     
     // Use masterTags if available (same as filter tags)
     if (masterTags && Object.keys(masterTags).length > 0) {
-        Object.keys(masterTags).sort().forEach(tag => {
+        Object.keys(masterTags).filter(t => masterTags[t].songCount > 0).sort().forEach(tag => {
             const option = document.createElement('option');
             option.value = tag;
             option.textContent = `${tag} (${masterTags[tag].songCount})`;
