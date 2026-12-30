@@ -6101,6 +6101,18 @@ function applyAppSettings(settings) {
                     const checkbox = document.getElementById('opacityByVolume');
                     if (checkbox) checkbox.checked = opacityByVolume;
                 }
+                // Apply saved sort
+                if (settings.sortBy) {
+                    sortBy = settings.sortBy;
+                    const select = document.getElementById('sortSelect');
+                    if (select) select.value = sortBy;
+                }
+                if (typeof settings.sortAscending === 'boolean') {
+                    sortAscending = settings.sortAscending;
+                    const btn = document.getElementById('sortOrderBtn');
+                    if (btn) btn.textContent = sortAscending ? '↓' : '↑';
+                }
+
                 // Apply saved filter tags
                 if (settings.selectedFilterTags && Array.isArray(settings.selectedFilterTags)) {
                     selectedFilterTags = new Set(settings.selectedFilterTags);
@@ -6247,6 +6259,8 @@ function buildFullConfigData() {
             accentColor1: (typeof savedAccentColor1 !== 'undefined' ? savedAccentColor1 : accentColor1),
             accentColor2: (typeof savedAccentColor2 !== 'undefined' ? savedAccentColor2 : accentColor2),
             useSavedSpeed: useSavedSpeed,
+            sortBy: sortBy,
+            sortAscending: sortAscending,
             randomizeSavedSpeeds: randomizeSavedSpeeds,
             useSavedFades: useSavedFades,
             prioritizeNewSongs: prioritizeNewSongs,
@@ -13159,6 +13173,7 @@ function toggleSortOrder() {
     const btn = document.getElementById('sortOrderBtn');
     btn.textContent = sortAscending ? '↓' : '↑';
     updateAudioFilesList();
+    saveConfigSoon();
 }
 
 // ==================== PLAYLIST ORDER ====================
@@ -18806,6 +18821,7 @@ if (sortSelect) {
         }
         
         updateAudioFilesList();
+        saveConfigSoon();
     });
 }
 
@@ -22369,8 +22385,17 @@ async function packagePlaylist() {
         // Create new folder in the config directory
         const packageFolderHandle = await configDirHandle.getDirectoryHandle(folderName, { create: true });
         
-        // Collect all songs in current playlist
-        const songsToPackage = audioFiles.map(file => file.name);
+        syncPlaylistOrders();
+        
+        // Real files to copy. A marker (virtual) track lives inside its source file, so copy that instead.
+        const filesToCopy = new Map();
+        audioFiles.forEach(file => {
+            const name = file.isVirtual ? file.sourceFile : file.name;
+            filesToCopy.set(name, file.isVirtual ? file.sourceFileHandle : file);
+        });
+        
+        // Collect all songs in current playlist, plus the source files of any marker tracks
+        const songsToPackage = [...new Set([...audioFiles.map(file => file.name), ...filesToCopy.keys()])];
         
         // Create mini config with only relevant data
         const miniConfig = {
@@ -22416,6 +22441,12 @@ async function packagePlaylist() {
                     }
                 }
                 miniConfig.masterTags[tagName].songCount = count;
+                
+                // Keep the playlist order, limited to the songs in this package
+                if (miniConfig.masterTags[tagName].order) {
+                    miniConfig.masterTags[tagName].order = miniConfig.masterTags[tagName].order
+                        .filter(n => songsToPackage.includes(n));
+                }
             }
         }
         
@@ -22434,7 +22465,15 @@ async function packagePlaylist() {
         }
         
         // App settings - only include basic playback settings, not user-specific settings
+        const packagedSelection = [...selectedFilterTags].filter(t => usedTags.has(t) || !masterTags[t]);
         miniConfig.appSettings = {
+            sortBy: sortBy,
+            sortAscending: sortAscending,
+            selectedFilterTags: packagedSelection.length ? packagedSelection : ['all'],
+            tagFilterMode: tagFilterMode,
+            tagSelectMode: tagSelectMode,
+            tagMatchMode: tagMatchMode,
+            randomizeSavedSpeeds: randomizeSavedSpeeds,
             useSavedSpeed: typeof useSavedSpeed !== 'undefined' ? useSavedSpeed : false,
             useSavedFades: typeof useSavedFades !== 'undefined' ? useSavedFades : false,
             useTagColors: typeof useTagColors !== 'undefined' ? useTagColors : false
@@ -22450,10 +22489,10 @@ async function packagePlaylist() {
         
         // Copy and update each song file
         let copied = 0;
-        for (const file of audioFiles) {
+        for (const [name, file] of filesToCopy) {
             try {
                 // Get file handle from the fileHandles Map
-                const fileHandle = fileHandles.get(file.name);
+                const fileHandle = fileHandles.get(name);
                 
                 let arrayBuffer;
                 if (fileHandle) {
@@ -22467,8 +22506,8 @@ async function packagePlaylist() {
                 
                 // Update metadata if we have config data for this song
                 let finalArrayBuffer = arrayBuffer;
-                if (songConfig[file.name]) {
-                    const songData = songConfig[file.name];
+                if (songConfig[name]) {
+                    const songData = songConfig[name];
                     
                     // Use jsmediatags to update metadata
                     try {
@@ -22477,23 +22516,23 @@ async function packagePlaylist() {
                         // which we'll implement in a follow-up enhancement
                         finalArrayBuffer = arrayBuffer;
                     } catch (err) {
-                        console.log(`Could not update metadata for ${file.name}:`, err);
+                        console.log(`Could not update metadata for ${name}:`, err);
                         finalArrayBuffer = arrayBuffer;
                     }
                 }
                 
                 // Write file to package folder
-                const newFileHandle = await packageFolderHandle.getFileHandle(file.name, { create: true });
+                const newFileHandle = await packageFolderHandle.getFileHandle(name, { create: true });
                 const writable = await newFileHandle.createWritable();
                 await writable.write(finalArrayBuffer);
                 await writable.close();
                 
                 copied++;
-                if (copied % 10 === 0 || copied === audioFiles.length) {
-                    statusEl.textContent = `Copied ${copied}/${audioFiles.length} songs...`;
+                if (copied % 10 === 0 || copied === filesToCopy.size) {
+                    statusEl.textContent = `Copied ${copied}/${filesToCopy.size} songs...`;
                 }
             } catch (err) {
-                console.error(`Error copying ${file.name}:`, err);
+                console.error(`Error copying ${name}:`, err);
             }
         }
         
